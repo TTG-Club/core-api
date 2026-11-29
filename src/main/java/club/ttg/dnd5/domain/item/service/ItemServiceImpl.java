@@ -29,6 +29,7 @@ public class ItemServiceImpl implements ItemService {
     private final SourceService sourceService;
     private final ItemMapper itemMapper;
     private final EntityRevisionService revisionService;
+    private final EquipmentNameResolver equipmentNameResolver;
 
     @Override
     public boolean existOrThrow(final String url) {
@@ -47,7 +48,7 @@ public class ItemServiceImpl implements ItemService {
     @Override
     public ItemDetailResponse getItem(final String itemUrl) {
         var item = findByUrl(itemUrl);
-        return itemMapper.toDetailResponse(item);
+        return toDetailResponse(item);
     }
 
 
@@ -110,7 +111,14 @@ public class ItemServiceImpl implements ItemService {
     }
 
     public ItemDetailResponse preview(final ItemRequest request) {
-        return itemMapper.toDetailResponse(toItem(request));
+        return toDetailResponse(toItem(request));
+    }
+
+    /** Деталь предмета с актуальными названиями позиций набора. */
+    private ItemDetailResponse toDetailResponse(Item item) {
+        var response = itemMapper.toDetailResponse(item);
+        equipmentNameResolver.resolveItemNames(response.getContents());
+        return response;
     }
 
     @Override

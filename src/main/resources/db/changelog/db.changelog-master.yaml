@@ -447,3 +447,5 @@ databaseChangeLog:
       file: db/changelog/2026/11/22-01-bastion-facility-mechanics.yaml
   - include:
       file: db/changelog/2026/11/25-01-image-frame.yaml
+  - include:
+      file: db/changelog/2026/11/29-01-item-contents-uses.yaml

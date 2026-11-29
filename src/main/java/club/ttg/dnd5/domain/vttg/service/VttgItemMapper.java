@@ -125,6 +125,10 @@ public class VttgItemMapper {
         if (isConsumable(item)) {
             data.put("consumable", true);
         }
+        Map<String, Object> uses = uses(item.getUses());
+        if (uses != null) {
+            data.put("uses", uses);
+        }
         Map<String, Object> container = container(item.getContainer());
         if (container != null) {
             data.put("container", container);
@@ -138,6 +142,22 @@ public class VttgItemMapper {
         data.put("isSRD", item.getSrdVersion() != null);
         data.put("isReadOnly", true);
         return data;
+    }
+
+    /**
+     * Использования предмета в формате зарядов магического предмета ({@code VttgMagicItem.Uses}):
+     * {@code current} равен максимуму — остаток живёт на листе, а вернуть использования
+     * может только мастер вручную. {@code null} — счётчика нет.
+     */
+    static Map<String, Object> uses(Integer max) {
+        if (max == null || max < 1) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("max", max);
+        result.put("current", max);
+        result.put("recovery", "manual");
+        return result;
     }
 
     /**
