@@ -3,6 +3,7 @@ package club.ttg.dnd5.domain.item.model;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.common.dictionary.Coin;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
+import club.ttg.dnd5.domain.common.model.EquipmentItem;
 import club.ttg.dnd5.domain.common.model.NamedEntity;
 import club.ttg.dnd5.domain.item.model.tool.Tool;
 import club.ttg.dnd5.domain.item.model.weapon.Weapon;
@@ -85,6 +86,25 @@ public class Item extends NamedEntity {
     @Type(JsonType.class)
     @Column(columnDefinition = "jsonb")
     private ItemContainer container;
+
+    /**
+     * Содержимое набора: «Набор путешественника», «Набор взломщика». На листе персонажа
+     * набор распаковывают — позиции ложатся в инвентарь, а сам набор уходит.
+     *
+     * <p>Позиции — ссылки на предметы справочника с количеством, как у стартового
+     * снаряжения. Позиция без ссылки — свободное уточнение, лист заводит её по названию.
+     * Пусто — предмет не набор.</p>
+     */
+    @Type(JsonType.class)
+    @Column(columnDefinition = "jsonb")
+    private List<EquipmentItem> contents;
+
+    /**
+     * Сколько раз предметом можно воспользоваться: у «Набора целителя» 10. Остаток —
+     * состояние экземпляра и живёт на листе персонажа. Пусто — счётчика нет.
+     */
+    @Column(name = "max_uses")
+    private Integer uses;
 
     /**
      * Активные эффекты предмета в вокабуляре VTTG — та же модель, что у заклинания,

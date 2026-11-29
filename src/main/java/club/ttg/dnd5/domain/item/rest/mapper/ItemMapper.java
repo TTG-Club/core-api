@@ -58,6 +58,8 @@ public interface ItemMapper {
     @Mapping(source = "request.category", target = "category", defaultValue = "ITEM")
     @Mapping(source = "request.activeEffects", target = "activeEffects")
     @Mapping(target = "container", ignore = true)
+    @Mapping(target = "contents", ignore = true)
+    @Mapping(target = "uses", ignore = true)
     @Mapping(target = "source", source = "source")
     void updateEntity(ItemRequest request, Source source, @MappingTarget Item item);
 
@@ -69,6 +71,24 @@ public interface ItemMapper {
     default void applyContainer(ItemRequest request, @MappingTarget Item item) {
         if (request.isContainerSet()) {
             item.setContainer(request.getContainer());
+        }
+    }
+
+    /**
+     * Содержимое набора и число использований — по тому же правилу, что хранилище:
+     * поле, которого нет в запросе, остаётся как было. Пустой список хранится как
+     * {@code null}, чтобы «не набор» было записано одним способом; ноль и меньше
+     * использований — то же, что их нет.
+     */
+    @AfterMapping
+    default void applyKitFields(ItemRequest request, @MappingTarget Item item) {
+        if (request.isContentsSet()) {
+            var contents = request.getContents();
+            item.setContents(contents == null || contents.isEmpty() ? null : contents);
+        }
+        if (request.isUsesSet()) {
+            Integer uses = request.getUses();
+            item.setUses(uses == null || uses < 1 ? null : uses);
         }
     }
 

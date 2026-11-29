@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-11-29-01-item-contents-uses
+      author: Magistrus
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      comment: >
+        Наборы и счётчик использований обычного предмета. contents — позиции набора
+        ([{"url", "name", "quantity", "description", "section"}]), лист персонажа
+        распаковывает их в инвентарь. max_uses — сколько раз предметом можно
+        воспользоваться («Набор целителя» — 10). NULL — не набор и счётчика нет.
+      changes:
+        - addColumn:
+            tableName: item
+            columns:
+              - column: { name: contents, type: JSONB }
+              - column: { name: max_uses, type: INTEGER }
