@@ -109,10 +109,13 @@ class VttgCompendiumSectionsTest {
         assertEquals("equipment", potions.get("dataKind"));
     }
 
-    /** Форматы значений, которые система D&D умеет подписать по-русски. */
+    /**
+     * Форматы значений, которые принимает схема VTTG ({@code valueFormatSchema} в
+     * {@code compendiumUpdate.ts}). Незнакомый {@code format} валит разбор всего ответа
+     * {@code /changes}, и компендиум перестаёт обновляться.
+     */
     private static final Set<String> KNOWN_FORMATS = Set.of(
-            "string", "spellLevel", "spellSchool", "spellClass",
-            "challengeRating", "creatureType", "creatureSize", "itemRarity");
+            "string", "spellLevel", "challengeRating", "creatureType", "spellClass");
 
     /** Все листы дерева {@code /changes} плюс разделы {@code /manifest} — оба пути доставки вида. */
     private List<Map<String, Object>> allViews() {
