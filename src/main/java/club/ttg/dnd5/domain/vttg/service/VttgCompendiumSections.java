@@ -73,10 +73,10 @@ public class VttgCompendiumSections {
                         leaf("tools", "Инструменты", "tabler:tools", "tool", sourceOnlyView()),
                         leaf("gear", "Снаряжение приключенца", "tabler:backpack", "equipment", sourceOnlyView()),
                         leaf("trinkets", "Безделушки", "tabler:crystal-ball", "equipment", sourceOnlyView()),
-                        leaf("rings", "Кольца", "tabler:circle", "equipment", sourceOnlyView()),
-                        leaf("wands", "Жезлы", "tabler:wand", "equipment", sourceOnlyView()),
-                        leaf("wondrous", "Чудесные предметы", "tabler:diamond", "equipment", sourceOnlyView()),
-                        leaf(VttgItemMapper.POTIONS_SECTION, "Зелья", "tabler:flask", "equipment", sourceOnlyView())
+                        leaf("rings", "Кольца", "tabler:circle", "equipment", rarityView()),
+                        leaf("wands", "Жезлы", "tabler:wand", "equipment", rarityView()),
+                        leaf("wondrous", "Чудесные предметы", "tabler:diamond", "equipment", rarityView()),
+                        leaf(VttgItemMapper.POTIONS_SECTION, "Зелья", "tabler:flask", "equipment", rarityView())
                 ))
         );
     }
@@ -113,18 +113,24 @@ public class VttgCompendiumSections {
         return view;
     }
 
-    /**
-     * Оружие и доспехи: переключатель «Магический» — обычные и «+1» лежат вместе.
-     *
-     * <p>«Редкости» нет: формат {@code itemRarity} схема VTTG пока не принимает, а незнакомый
-     * {@code format} валит разбор всего ответа {@code /changes}.</p>
-     */
+    /** Оружие и доспехи: редкость списком и переключатель «Магический» — обычные и «+1» лежат вместе. */
     private Map<String, Object> armamentView() {
         Map<String, Object> view = filtered();
         view.put("filters", List.of(
+                enumFilter("rarity", "Редкость", "rarity", "itemRarity", "list"),
                 togglesFilter(List.of(
                         toggle("Магический", "path", "isMagical", "tabler:sparkles", "primary")
                 )),
+                sourceFilter()
+        ));
+        return view;
+    }
+
+    /** Кольца, жезлы, чудесные предметы, зелья — редкость бейджами. */
+    private Map<String, Object> rarityView() {
+        Map<String, Object> view = filtered();
+        view.put("filters", List.of(
+                enumFilter("rarity", "Редкость", "rarity", "itemRarity", "badges"),
                 sourceFilter()
         ));
         return view;
@@ -141,6 +147,7 @@ public class VttgCompendiumSections {
                         toggle("Ритуал", "path", "ritual", "tabler:book", "info")
                 )),
                 enumFilter("class", "Класс", "classKeys", "spellClass", "list"),
+                collapsed(enumFilter("school", "Школа магии", "school", "spellSchool", "list")),
                 sourceFilter()
         ));
         return view;
@@ -152,18 +159,19 @@ public class VttgCompendiumSections {
         view.put("filters", List.of(
                 enumFilter("cr", "ПО", "system.challengeRating", "challengeRating", "badges"),
                 enumFilter("type", "Тип", "system.type", "creatureType", "list"),
+                collapsed(enumFilter("size", "Размер", "system.size", "creatureSize", "list")),
                 sourceFilter()
         ));
         return view;
     }
 
     /**
-     * Все магические предметы одним разделом (модуль и {@code /manifest}). Фильтров по
-     * {@code equipmentCategory} и {@code rarity} нет: со {@code string} панель показала бы сырые
-     * ключи, а форматы для них схема VTTG пока не принимает.
+     * Все магические предметы одним разделом (модуль и {@code /manifest}). Фильтра по
+     * {@code equipmentCategory} нет: системного формата для категорий пока нет, и панель
+     * показала бы сырые ключи.
      */
     private Map<String, Object> magicItemView() {
-        return sourceOnlyView();
+        return rarityView();
     }
 
     /**
@@ -231,6 +239,12 @@ public class VttgCompendiumSections {
         filter.put("type", "enum");
         filter.put("path", "sourceKey");
         filter.put("style", "list");
+        filter.put("collapsed", true);
+        return filter;
+    }
+
+    /** Блок фильтра свёрнут, пока его не раскрыли (VTTG 0.9.967+; старое приложение поле не заметит). */
+    private Map<String, Object> collapsed(Map<String, Object> filter) {
         filter.put("collapsed", true);
         return filter;
     }
