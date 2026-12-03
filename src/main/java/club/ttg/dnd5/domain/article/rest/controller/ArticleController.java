@@ -5,14 +5,19 @@ import club.ttg.dnd5.domain.article.model.ArticleType;
 import club.ttg.dnd5.domain.article.rest.dto.ArticleDetailedResponse;
 import club.ttg.dnd5.domain.article.rest.dto.ArticleRequest;
 import club.ttg.dnd5.domain.article.rest.dto.ArticleShortResponse;
+import club.ttg.dnd5.domain.article.service.ArticleCoverService;
 import club.ttg.dnd5.domain.article.service.ArticleService;
 import club.ttg.dnd5.domain.filter.rest.dto.FilterMetadataResponse;
+import club.ttg.dnd5.domain.image.service.ImageConverter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.annotation.Secured;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 
 @RequiredArgsConstructor
@@ -35,6 +41,7 @@ import java.util.List;
 public class ArticleController {
 
     private final ArticleService articleService;
+    private final ArticleCoverService coverService;
 
     @Operation(summary = "Проверка занятости url (для админки при выборе slug): "
             + "200 — url уже занят (в т.ч. черновиком/удалённой/отложенной), 404 — свободен")
@@ -49,6 +56,17 @@ public class ArticleController {
     @GetMapping("/{url}")
     public ArticleDetailedResponse findByUrl(@PathVariable final String url) {
         return articleService.findByUrl(url);
+    }
+
+    @Operation(summary = "Обложка статьи / новости в JPEG (PNG при прозрачности) — для og:image: "
+            + "ВКонтакте и часть соцсетей не берут WebP")
+    @GetMapping("/{url}/cover")
+    public ResponseEntity<byte[]> cover(@PathVariable final String url) {
+        ImageConverter.EncodedImage cover = coverService.cover(url);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(cover.contentType()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePublic())
+                .body(cover.bytes());
     }
 
     @Operation(summary = "Создание статьи / новости")
