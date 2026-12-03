@@ -502,7 +502,7 @@ public class VttgItemMapper {
         if (properties != null) {
             properties.stream()
                     .filter(Objects::nonNull)
-                    .map(this::propertySlug)
+                    .map(VttgDictionaries::weaponProperty)
                     .filter(Objects::nonNull)
                     .forEach(slugs::add);
         }
@@ -510,22 +510,6 @@ public class VttgItemMapper {
             slugs.add("special");
         }
         return new ArrayList<>(slugs);
-    }
-
-    private String propertySlug(Property property) {
-        return switch (property) {
-            case AMMUNITION -> "ammunition";
-            case FINESSE -> "finesse";
-            case HEAVY -> "heavy";
-            case LIGHT -> "light";
-            case LOADING -> "loading";
-            case REACH -> "reach";
-            case THROWN -> "thrown";
-            case TWO_HANDED -> "two-handed";
-            case VERSATILE -> "versatile";
-            // Нет точного соответствия в формате VTTG — опускаем.
-            case RANGE, BURST_FIRE, MAGAZINE -> null;
-        };
     }
 
     private boolean hasProperty(Set<Property> properties) {

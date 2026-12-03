@@ -509,7 +509,7 @@ public class ClassService {
             response.getProficiency().setArmor(classMapper.armorProficiencyToString(parent.getArmorProficiency()));
         }
         if (characterClass.getWeaponProficiency() == null
-                || CollectionUtils.isEmpty(characterClass.getWeaponProficiency().getCategory())) {
+                || characterClass.getWeaponProficiency().hasNoStructuredData()) {
             response.getProficiency().setWeapon(classMapper.weaponProficiencyToString(parent.getWeaponProficiency()));
         }
         if (characterClass.getSkillProficiency() == null

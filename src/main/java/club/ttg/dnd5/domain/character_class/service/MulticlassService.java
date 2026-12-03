@@ -12,6 +12,7 @@ import club.ttg.dnd5.domain.character_class.model.ClassTableItem;
 import club.ttg.dnd5.domain.character_class.model.MulticlassProficiency;
 import club.ttg.dnd5.domain.character_class.model.SkillProficiency;
 import club.ttg.dnd5.domain.character_class.model.WeaponProficiency;
+import club.ttg.dnd5.domain.character_class.model.WeaponPropertyFilter;
 import club.ttg.dnd5.domain.character_class.repository.ClassRepository;
 import club.ttg.dnd5.domain.character_class.rest.dto.ClassFeatureDto;
 import club.ttg.dnd5.domain.character_class.rest.dto.MulticlassInfo;
@@ -36,6 +37,7 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -383,6 +385,16 @@ public class MulticlassService {
         if (proficiency.getCategory() != null) {
             multiclass.getWeaponProficiency().getCategory().addAll(proficiency.getCategory());
         }
+        if (proficiency.getPropertyFilters() != null) {
+            if (multiclass.getWeaponProficiency().getPropertyFilters() == null) {
+                multiclass.getWeaponProficiency().setPropertyFilters(new ArrayList<>());
+            }
+            List<WeaponPropertyFilter> filters = multiclass.getWeaponProficiency().getPropertyFilters();
+            proficiency.getPropertyFilters().stream()
+                    .filter(Objects::nonNull)
+                    .filter(filter -> !filters.contains(filter))
+                    .forEach(filters::add);
+        }
         multiclass.getWeaponProficiency().setCustom(appendText(
                 multiclass.getWeaponProficiency().getCustom(),
                 proficiency.getCustom()
@@ -405,6 +417,7 @@ public class MulticlassService {
         }
         return new WeaponProficiency(
                 proficiency.getCategory() == null ? null : new LinkedHashSet<>(proficiency.getCategory()),
+                proficiency.getPropertyFilters() == null ? null : new ArrayList<>(proficiency.getPropertyFilters()),
                 proficiency.getCustom()
         );
     }
