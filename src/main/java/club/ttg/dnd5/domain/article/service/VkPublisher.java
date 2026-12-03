@@ -32,7 +32,8 @@ import java.util.stream.Stream;
  * Ничего не знает про БД и транзакции — только строит текст и делает HTTP-вызовы. Пост — обычный текст
  * (VK не рендерит форматирование, см. {@link VkTextFormatter}): заголовок + текст, обложку заливаем на
  * стену файлом из S3 (см. {@link ArticleImageSource}) — предварительно перекодировав её из WebP в JPEG/PNG,
- * потому что upload-сервер VK WebP не принимает. В отличие от Telegram/Discord пост один (стена — это
+ * потому что upload-сервер VK WebP не принимает. С ключом сообщества залить фото нельзя (ошибка 27), и обходного
+ * пути нет — пост уходит без картинки (см. {@link #uploadCover(Article)}). В отличие от Telegram/Discord пост один (стена — это
  * лента, дробить новость на несколько записей неуместно): очень длинный текст усекаем до лимита VK.
  * <p>
  * Пост уходит от имени сообщества ({@code wall.post}, {@code owner_id=-<groupId>}, {@code from_group=1});
@@ -273,11 +274,11 @@ public class VkPublisher {
     }
 
     /**
-     * Заливает обложку в альбом сообщества и возвращает строку вложения для поста. Сначала штатным путём —
-     * на стену ({@link CoverRoute#WALL}); если VK не выдал upload-сервер стены (ключу сообщества он отвечает
-     * ошибкой 27), — через альбом сообщений ({@link CoverRoute#MESSAGES}). Best-effort: нет картинки или
-     * перманентный отказ VK → {@link Cover#none()} (пост уйдёт текстом); временный сбой →
-     * {@link Cover#retry()} (повторить весь пост).
+     * Заливает обложку на стену сообщества ({@link CoverRoute#WALL}) и возвращает строку вложения для поста.
+     * Это удаётся только пользовательскому токену админа: ключу сообщества VK отвечает ошибкой 27. Обходы не
+     * работают (проверено вживую 03.12.2026): фото из альбома сообщений ВК выбрасывает из поста, а ссылку
+     * вложением без залитого фото отклоняет ({@code link_photo_sizing_rule}). Best-effort: нет картинки или
+     * перманентный отказ VK → {@link Cover#none()}; временный сбой → {@link Cover#retry()} (повторить весь пост).
      */
     private Cover uploadCover(Article article) {
         if (!StringUtils.hasText(article.getPreviewImageUrl())) {
@@ -299,13 +300,12 @@ public class VkPublisher {
         // и на WebP молча отвечает photo="[]" — поэтому перекодируем перед загрузкой.
         ImageConverter.EncodedImage encoded = toVkFormat(bytes, article);
         String filename = coverFilename(imageSource.filename(article.getPreviewImageUrl()), encoded.extension());
+        // Альбом сообщений сообщества (photos.getMessagesUploadServer) как обход НЕ годится: фото оттуда ВК
+        // принимает в wall.post без ошибки, но молча выбрасывает из поста (проверено вживую 03.12.2026).
         Cover cover = uploadCover(article, encoded, filename, CoverRoute.WALL);
         if (cover == null) {
-            log.info("VK не дал загрузить обложку на стену для {} — пробую через альбом сообщений", article.getUrl());
-            cover = uploadCover(article, encoded, filename, CoverRoute.MESSAGES);
-        }
-        if (cover == null) {
-            log.info("VK отказал в загрузке обложки для {} — отправляю текстом", article.getUrl());
+            log.info("VK не дал загрузить обложку на стену для {} (ключ сообщества?) — отправляю текстом",
+                    article.getUrl());
             return Cover.none();
         }
         return cover;
@@ -511,12 +511,7 @@ public class VkPublisher {
     /** Путь заливки обложки: метод «выдать upload-сервер» и метод «сохранить загруженное фото». */
     private enum CoverRoute {
         /** Альбом стены сообщества — штатный путь; ключ сообщества VK сюда не пускает (ошибка 27). */
-        WALL("photos.getWallUploadServer", "photos.saveWallPhoto", true),
-        /**
-         * Альбом сообщений сообщества — обход для ключа сообщества: фото всё равно принадлежит сообществу
-         * ({@code owner_id=-<groupId>}) и прикрепляется к посту на стене.
-         */
-        MESSAGES("photos.getMessagesUploadServer", "photos.saveMessagesPhoto", false);
+        WALL("photos.getWallUploadServer", "photos.saveWallPhoto", true);
 
         private final String serverMethod;
         private final String saveMethod;
