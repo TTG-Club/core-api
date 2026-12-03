@@ -182,6 +182,28 @@ class TelegramPublisherTest {
     }
 
     @Test
+    void fullTextPostCarriesHiddenCoverLink() {
+        // Вид «полный текст»: обложка — превью ссылки над текстом. Ссылка на неё стоит и в
+        // link_preview_options, и невидимой в начале текста — без неё Telegram порой не строит превью.
+        // Версия правки в адресе заставляет Telegram скачать картинку заново, а не взять неудачный кэш.
+        Article article = article();
+        article.setTelegramFormat(TelegramPostFormat.FULL_TEXT);
+        article.setPreviewImageUrl("/s3/articles/cover.webp");
+        article.setUpdatedAt(Instant.ofEpochSecond(1791212926L));
+        String cover = SITE_URL + "/s3/articles/cover.webp?v=1791212926";
+
+        server.expect(requestTo(SEND_MESSAGE))
+                .andExpect(jsonPath("$.text").value(
+                        org.hamcrest.Matchers.startsWith("<a href=\"" + cover + "\">" + BLANK_TEXT + "</a><b>")))
+                .andExpect(jsonPath("$.link_preview_options.url").value(cover))
+                .andExpect(jsonPath("$.link_preview_options.show_above_text").value(true))
+                .andRespond(withSuccess(OK_RESPONSE, MediaType.APPLICATION_JSON));
+
+        assertEquals(TelegramPublisher.PublishResult.Status.POSTED, publisher.publish(article).status());
+        server.verify();
+    }
+
+    @Test
     void editSyncsChangedSummary() {
         Article article = article();
         article.setTelegramMessageId(42L);

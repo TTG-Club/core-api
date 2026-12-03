@@ -158,10 +158,10 @@ public class TelegramPublisher {
         // одним текстовым сообщением (первый кусок — до 4096, а не 1024 как в подписи к фото). Требует
         // публичного URL обложки — Telegram качает её сам. Если URL не публичный — фоллбэк на фото ниже.
         // У новости с роликом карточкой над текстом идёт сам ролик (плеер), а не обложка — как на сайте.
-        String cover = cardUrl(article, coverUrl(article.getPreviewImageUrl()));
+        String cover = cardUrl(article, versioned(coverUrl(article.getPreviewImageUrl()), article));
         if (cover != null) {
-            List<String> messages = buildMessages(article, MESSAGE_LIMIT);
-            SendOutcome first = send("sendMessage", linkPreviewPayload(messages.get(0), cover));
+            List<String> messages = buildMessages(article, MESSAGE_LIMIT - 1);
+            SendOutcome first = send("sendMessage", linkPreviewPayload(withHiddenLink(messages.get(0), cover), cover));
             if (first.result() != SendResult.SENT) {
                 return first.result() == SendResult.TRANSIENT ? PublishResult.retry() : PublishResult.giveUp();
             }
@@ -389,7 +389,9 @@ public class TelegramPublisher {
         }
 
         boolean photo = article.isTelegramPhoto();
-        List<String> messages = buildMessages(article, photo ? CAPTION_LIMIT : MESSAGE_LIMIT);
+        String cover = photo ? null : cardUrl(article, versioned(coverUrl(article.getPreviewImageUrl()), article));
+        List<String> messages = buildMessages(article,
+                photo ? CAPTION_LIMIT : cover != null ? MESSAGE_LIMIT - 1 : MESSAGE_LIMIT);
         if (messages.size() > 1) {
             // Правка трогает только ПЕРВОЕ сообщение (см. javadoc): остаток длинного текста в канал не
             // досылается. Актуально и при переключении уже опубликованного поста на вид «полный текст».
@@ -399,16 +401,13 @@ public class TelegramPublisher {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("chat_id", properties.getChatId());
         payload.put("message_id", article.getTelegramMessageId());
-        payload.put(photo ? "caption" : "text", messages.get(0));
+        payload.put(photo ? "caption" : "text", cover != null ? withHiddenLink(messages.get(0), cover) : messages.get(0));
         payload.put("parse_mode", properties.getParseMode());
 
         // Текстовый пост с обложкой-превью: пере-передаём link_preview_options, иначе editMessageText потеряет
         // картинку над текстом. Для поста без обложки (cover == null) ключ не добавляем — поведение прежнее.
-        if (!photo) {
-            String cover = cardUrl(article, coverUrl(article.getPreviewImageUrl()));
-            if (cover != null) {
-                payload.put("link_preview_options", linkPreviewOptions(cover));
-            }
+        if (cover != null) {
+            payload.put("link_preview_options", linkPreviewOptions(cover));
         }
 
         return switch (send(photo ? "editMessageCaption" : "editMessageText", payload).result()) {
@@ -558,6 +557,26 @@ public class TelegramPublisher {
         payload.put("parse_mode", properties.getParseMode());
         payload.put("link_preview_options", linkPreviewOptions(coverUrl));
         return payload;
+    }
+
+    /**
+     * Невидимая ссылка на обложку в начале текста ({@link #INSTANT_VIEW_TEXT} внутри {@code <a>}). Одного
+     * {@code link_preview_options.url} Telegram стало мало: если этой ссылки нет в самом тексте, превью
+     * порой не строится и пост уходит без картинки. Ссылка занимает один невидимый символ.
+     */
+    private static String withHiddenLink(String text, String url) {
+        return "<a href=\"" + escape(url) + "\">" + INSTANT_VIEW_TEXT + "</a>" + text;
+    }
+
+    /**
+     * Адрес обложки с версией последней правки ({@code ?v=…}): Telegram запоминает результат разбора ссылки
+     * по адресу, в том числе неудачный — новый адрес заставляет его скачать картинку заново.
+     */
+    private static String versioned(String url, Article article) {
+        if (url == null || article.getUpdatedAt() == null) {
+            return url;
+        }
+        return url + (url.contains("?") ? "&" : "?") + "v=" + article.getUpdatedAt().getEpochSecond();
     }
 
     /** {@code link_preview_options}: показать превью обложки крупным медиа и НАД текстом (Bot API 7.0+). */
