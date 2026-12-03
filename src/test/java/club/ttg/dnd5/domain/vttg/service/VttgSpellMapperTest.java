@@ -553,11 +553,11 @@ class VttgSpellMapperTest {
     }
 
     /**
-     * Заклинание, привязанное ТОЛЬКО к подклассу (домен/клятва), попадает в список базового класса:
-     * подкласс отображается на ключ родительского класса.
+     * Заклинание, привязанное ТОЛЬКО к подклассу (домен/клятва), в список базового класса не
+     * попадает: его выдаёт умение подкласса, а не список класса.
      */
     @Test
-    void spellClassKeysIncludeSubclassParent() {
+    void spellClassKeysIgnoreSubclassOnlyAffiliation() {
         CharacterClass cleric = characterClass("cleric", "Жрец", "Cleric");
         CharacterClass lifeDomain = characterClass("life-domain", "Домен Жизни", "Life Domain");
         lifeDomain.setParent(cleric);
@@ -570,30 +570,37 @@ class VttgSpellMapperTest {
         spell.setSchool(SpellSchool.builder().school(MagicSchool.EVOCATION).build());
         spell.setSubclassAffiliation(Set.of(lifeDomain));
 
-        assertEquals(List.of("cleric"), mapper.toVttg(spell).getClassKeys());
+        assertTrue(mapper.toVttg(spell).getClassKeys().isEmpty());
     }
 
-    /** Прямая принадлежность и подклассовая объединяются и дедуплицируются (родитель == прямой класс). */
+    /**
+     * «Божественное оружие»: класс — только Жрец, а подклассы чародея и колдуна, у которых оно
+     * есть, не добавляют {@code sorcerer} и {@code warlock} — иначе фильтр «Класс: Чародей» в
+     * компендиуме VTTG покажет чужое заклинание.
+     */
     @Test
-    void spellClassKeysMergeClassAndSubclassParentDistinct() {
-        CharacterClass wizard = characterClass("wizard", "Волшебник", "Wizard");
+    void spellClassKeysTakeOnlyClassAffiliation() {
         CharacterClass cleric = characterClass("cleric", "Жрец", "Cleric");
-        CharacterClass lifeDomain = characterClass("life-domain", "Домен Жизни", "Life Domain");
-        lifeDomain.setParent(cleric);
-        // Подкласс волшебника: его родитель совпадает с прямой принадлежностью → должен схлопнуться.
-        CharacterClass evocation = characterClass("evocation-school", "Школа Воплощения", "Evocation");
-        evocation.setParent(wizard);
+        CharacterClass warDomain = characterClass("war-domain", "Домен войны", "War Domain");
+        warDomain.setParent(cleric);
+        CharacterClass sorcerer = characterClass("sorcerer", "Чародей", "Sorcerer");
+        CharacterClass ancestral = characterClass("ancestral-sorcery", "Чародейство предков",
+                "Ancestral Sorcery");
+        ancestral.setParent(sorcerer);
+        CharacterClass warlock = characterClass("warlock", "Колдун", "Warlock");
+        CharacterClass relic = characterClass("relic-patron", "Покровитель-реликт", "Relic Patron");
+        relic.setParent(warlock);
 
         Spell spell = new Spell();
-        spell.setUrl("combo-spell");
-        spell.setName("Combo");
-        spell.setEnglish("Combo");
-        spell.setLevel(1L);
+        spell.setUrl("spiritual-weapon-phb");
+        spell.setName("Божественное оружие");
+        spell.setEnglish("Spiritual Weapon");
+        spell.setLevel(2L);
         spell.setSchool(SpellSchool.builder().school(MagicSchool.EVOCATION).build());
-        spell.setClassAffiliation(Set.of(wizard));
-        spell.setSubclassAffiliation(Set.of(lifeDomain, evocation));
+        spell.setClassAffiliation(Set.of(cleric));
+        spell.setSubclassAffiliation(Set.of(warDomain, ancestral, relic));
 
-        assertEquals(List.of("cleric", "wizard"), mapper.toVttg(spell).getClassKeys());
+        assertEquals(List.of("cleric"), mapper.toVttg(spell).getClassKeys());
     }
 
     /** Активные эффекты заклинания («Злая насмешка») экспортируются без преобразования, включая consumeOn/flags. */

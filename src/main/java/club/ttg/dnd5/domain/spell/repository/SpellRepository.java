@@ -178,10 +178,10 @@ public interface SpellRepository extends JpaRepository<Spell, String> {
 
     /**
      * Полные заклинания по набору url — для пересчёта недостающих payload (fallback экспорта VTTG).
-     * Подтягивает {@code subclassAffiliation.parent}: ключи классов заклинания включают ключ
-     * родительского класса подкласса (см. {@code VttgSpellMapper#classKeys}).
+     * Подтягивает {@code classAffiliation}: из него строятся ключи классов заклинания
+     * (см. {@code VttgSpellMapper#classKeys}); подклассы в выгрузку не идут.
      */
-    @EntityGraph(attributePaths = {"source", "classAffiliation", "subclassAffiliation", "subclassAffiliation.parent"})
+    @EntityGraph(attributePaths = {"source", "classAffiliation"})
     @Query("select distinct s from Spell s where s.url in :urls")
     List<Spell> findAllForVttgExportByUrls(@Param("urls") Collection<String> urls);
 
