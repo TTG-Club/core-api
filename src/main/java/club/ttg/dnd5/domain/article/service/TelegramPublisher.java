@@ -158,7 +158,7 @@ public class TelegramPublisher {
         // одним текстовым сообщением (первый кусок — до 4096, а не 1024 как в подписи к фото). Требует
         // публичного URL обложки — Telegram качает её сам. Если URL не публичный — фоллбэк на фото ниже.
         // У новости с роликом карточкой над текстом идёт сам ролик (плеер), а не обложка — как на сайте.
-        String cover = cardUrl(article, versioned(coverUrl(article.getPreviewImageUrl()), article));
+        String cover = cardUrl(article, versioned(coverUrl(article), article));
         if (cover != null) {
             List<String> messages = buildMessages(article, MESSAGE_LIMIT - 1);
             SendOutcome first = send("sendMessage", linkPreviewPayload(withHiddenLink(messages.get(0), cover), cover));
@@ -389,7 +389,7 @@ public class TelegramPublisher {
         }
 
         boolean photo = article.isTelegramPhoto();
-        String cover = photo ? null : cardUrl(article, versioned(coverUrl(article.getPreviewImageUrl()), article));
+        String cover = photo ? null : cardUrl(article, versioned(coverUrl(article), article));
         List<String> messages = buildMessages(article,
                 photo ? CAPTION_LIMIT : cover != null ? MESSAGE_LIMIT - 1 : MESSAGE_LIMIT);
         if (messages.size() > 1) {
@@ -589,12 +589,15 @@ public class TelegramPublisher {
     }
 
     /**
-     * Абсолютный публичный URL обложки для превью-ссылки. {@code previewImageUrl} хранится относительным
-     * ({@code /s3/<key>}), а Telegram для превью сам качает картинку по ссылке — значит нужен полный публичный
-     * адрес ({@code app.url} + путь). Внешний абсолютный URL отдаём как есть. {@code null} — обложки нет либо
-     * {@code app.url} не публичный (localhost/без схемы): тогда превью не применяем, уходим на фото с подписью.
+     * Абсолютный публичный URL обложки для превью-ссылки: Telegram для превью сам качает картинку по ссылке.
+     * Обложка из S3 ({@code /s3/<key>}) лежит в WebP, а превью по WebP-ссылке Telegram не строит — пост
+     * уходил без картинки (декабрь 2026). Поэтому отдаём её JPEG-адресом записи
+     * ({@code /api/v2/articles/<url>/cover}, см. {@link ArticleCoverService}). Внешний абсолютный URL — как есть.
+     * {@code null} — обложки нет либо {@code app.url} не публичный (localhost/без схемы): тогда превью не
+     * применяем, уходим на фото с подписью.
      */
-    private String coverUrl(String previewImageUrl) {
+    private String coverUrl(Article article) {
+        String previewImageUrl = article.getPreviewImageUrl();
         if (!StringUtils.hasText(previewImageUrl)) {
             return null;
         }
@@ -602,10 +605,10 @@ public class TelegramPublisher {
             return previewImageUrl;
         }
         String base = publicBase();
-        if (base == null) {
+        if (base == null || !StringUtils.hasText(article.getUrl())) {
             return null;
         }
-        return previewImageUrl.startsWith("/") ? base + previewImageUrl : base + "/" + previewImageUrl;
+        return base + "/api/v2/articles/" + article.getUrl() + "/cover";
     }
 
     /**
