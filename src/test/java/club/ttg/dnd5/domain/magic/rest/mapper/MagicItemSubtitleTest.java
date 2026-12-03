@@ -30,14 +30,14 @@ class MagicItemSubtitleTest {
     void linkedItemsAreListedByNameInAlphabeticalOrder() {
         MagicItem sword = weapon(null, "Скимитар", "Длинный меч", "Рапира");
 
-        assertEquals("Оружие (Длинный меч, Рапира, Скимитар), редкое", mapper.toSubtitle(sword));
+        assertEquals("Оружие (длинный меч, рапира, скимитар), редкое", mapper.toSubtitle(sword));
     }
 
     @Test
     void manualTextFollowsLinkedItems() {
         MagicItem sword = weapon("любой с лезвием", "Рапира");
 
-        assertEquals("Оружие (Рапира, любой с лезвием), редкое", mapper.toSubtitle(sword));
+        assertEquals("Оружие (рапира, любой с лезвием), редкое", mapper.toSubtitle(sword));
     }
 
     @Test

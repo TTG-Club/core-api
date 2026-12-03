@@ -108,11 +108,13 @@ public interface MagicItemMapper
      */
     int SUBTITLE_ITEMS_LIMIT = 10;
 
+    Locale RU = Locale.forLanguageTag("ru");
+
     /**
      * Уточнение категории для подзаголовка: названия связанных немагических предметов и
-     * следом текст, вписанный вручную («Рапира, Скимитар, любой с лезвием»). Связанные
+     * следом текст, вписанный вручную («рапира, скимитар, любой с лезвием»). Связанные
      * предметы автор выбирает из базы, и второй раз вписывать их названия текстом ему
-     * не нужно.
+     * не нужно. Названия идут со строчной буквы: внутри скобок они продолжают фразу.
      *
      * <p>Названия идут по алфавиту: связи хранятся множеством, порядка выбора у них нет.</p>
      *
@@ -126,7 +128,8 @@ public interface MagicItemMapper
                     .map(Item::getName)
                     .filter(StringUtils::hasText)
                     .map(String::trim)
-                    .sorted(Collator.getInstance(Locale.forLanguageTag("ru")))
+                    .map(name -> name.toLowerCase(RU))
+                    .sorted(Collator.getInstance(RU))
                     .forEach(parts::add);
         }
         if (StringUtils.hasText(magicItem.getClarification())) {
