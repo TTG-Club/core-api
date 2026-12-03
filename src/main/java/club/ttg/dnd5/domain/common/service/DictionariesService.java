@@ -331,6 +331,15 @@ public class DictionariesService {
                 .collect(Collectors.toList());
     }
 
+    public Collection<SelectOptionDto> getWeaponGroups() {
+        return Arrays.stream(WeaponGroup.values())
+                .map(group -> SelectOptionDto.builder()
+                        .label(group.getName())
+                        .value(group.name())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
     public Collection<SelectOptionDto> getWeaponProperties() {
         return Arrays.stream(Property.values())
                 .map(weaponCategory -> SelectOptionDto.builder()

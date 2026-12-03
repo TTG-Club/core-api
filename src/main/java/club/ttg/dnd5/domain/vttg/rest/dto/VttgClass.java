@@ -88,7 +88,13 @@ public class VttgClass {
      * её не заполнили.
      */
     private String armorProficienciesCustom;
-    /** Владения оружием ("simple"/"martial"/…); пустой список при отсутствии. */
+    /**
+     * Владения оружием: категории ({@code "simple"}/{@code "martial"}/…) и владения по
+     * свойству ключом {@code "<группа>:<свойство>"} — {@code "martial:finesse"} значит
+     * «воинское оружие со свойством Фехтовальное». Группа — {@code simple}/{@code martial},
+     * свойство — тот же ключ, что в свойствах оружия у предметов. Несколько ключей по
+     * свойству объединяются через ИЛИ. Пустой список при отсутствии.
+     */
     private List<String> weaponProficiencies;
     /** Уточнение владения оружием свободным текстом; см. {@link #armorProficienciesCustom}. */
     private String weaponProficienciesCustom;
@@ -352,6 +358,8 @@ public class VttgClass {
     /**
      * Владения мультикласса: доспехи, оружие, инструменты и число выбираемых навыков.
      * У доспехов и оружия — та же приписка свободным текстом, что и у стартовых владений.
+     * {@code weapons} — в том же формате, что {@link VttgClass#weaponProficiencies} (включая
+     * ключи {@code "martial:finesse"}).
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record MulticlassProficiencies(List<String> armor, String armorCustom,

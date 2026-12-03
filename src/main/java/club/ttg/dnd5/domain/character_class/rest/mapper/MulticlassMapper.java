@@ -91,7 +91,9 @@ public interface MulticlassMapper
             return "";
         }
 
-        return Stream.of(formatWeaponCategories(proficiency.getCategory()), proficiency.getCustom())
+        return Stream.of(formatWeaponCategories(proficiency.getCategory()),
+                        proficiency.propertyFiltersText(),
+                        proficiency.getCustom())
                 .filter(StringUtils::hasText)
                 .collect(Collectors.joining(", "));
     }

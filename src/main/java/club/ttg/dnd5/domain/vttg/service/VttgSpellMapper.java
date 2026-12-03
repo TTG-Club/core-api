@@ -550,18 +550,17 @@ public class VttgSpellMapper {
      * Ключи классов заклинания — источник «списка заклинаний класса» в VTTG (фильтр компендиума
      * и выбор заклинаний персонажа идут по {@code spell.classKeys}, отдельного поля-списка на классе нет).
      *
-     * <p>Собираются из двух источников: принадлежности базовым классам ({@code classAffiliation}) и
-     * принадлежности подклассам ({@code subclassAffiliation}) — подкласс отображается на ключ
-     * РОДИТЕЛЬСКОГО класса. Так заклинания, привязанные только к подклассу (домены/клятвы/традиции),
-     * тоже попадают в список базового класса, и результат не зависит целиком от заполненности
-     * {@code classAffiliation}. Ключ считается общим правилом выгрузки
-     * ({@link VttgClassKeys}) — тем же, которым ключ получает запись класса и фильтр
-     * выбора заклинаний у черты, иначе фильтр не сойдётся.</p>
+     * <p>Собираются только из принадлежности базовым классам ({@code classAffiliation}) — ровно
+     * как список заклинаний класса на сайте. Принадлежность подклассу ({@code subclassAffiliation})
+     * сюда НЕ попадает: по правилам 2024 заклинания домена, клятвы и т. п. выдаёт умение
+     * подкласса (его механика), а в список базового класса они не входят. Иначе, например,
+     * «Божественное оружие» из «Чародейства предков» оказалось бы в списке чародея.</p>
+     *
+     * <p>Ключ считается общим правилом выгрузки ({@link VttgClassKeys}) — тем же, которым ключ
+     * получает запись класса и фильтр выбора заклинаний у черты, иначе фильтр не сойдётся.</p>
      */
     private List<String> classKeys(Spell spell) {
-        return Stream.concat(
-                        classEnglishNames(spell.getClassAffiliation()),
-                        subclassParentEnglishNames(spell.getSubclassAffiliation()))
+        return classEnglishNames(spell.getClassAffiliation())
                 .map(VttgClassKeys::ofEnglishName)
                 .filter(Objects::nonNull)
                 .distinct()
@@ -584,18 +583,6 @@ public class VttgSpellMapper {
             return Stream.empty();
         }
         return classes.stream().filter(Objects::nonNull).map(CharacterClass::getEnglish);
-    }
-
-    /** Английские имена РОДИТЕЛЬСКИХ классов набора подклассов (подклассы без родителя пропускаются). */
-    private Stream<String> subclassParentEnglishNames(Set<CharacterClass> subclasses) {
-        if (subclasses == null) {
-            return Stream.empty();
-        }
-        return subclasses.stream()
-                .filter(Objects::nonNull)
-                .map(CharacterClass::getParent)
-                .filter(Objects::nonNull)
-                .map(CharacterClass::getEnglish);
     }
 
     private String optionalText(String value) {

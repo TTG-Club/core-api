@@ -731,6 +731,24 @@ public class DictionariesController {
         return dictionariesService.getWeaponCategories();
     }
 
+    @Operation(summary = "Группы оружия",
+            description = "Простое/воинское без деления на рукопашное и дальнобойное — для владения оружием по свойству")
+    @GetMapping("/weapon/groups")
+    @ApiResponse(
+            responseCode = "200",
+            content = @Content(mediaType = "application/json",
+                    examples = @ExampleObject("""
+                            [
+                              { "label": "Простое", "value": "SIMPLE" },
+                              { "label": "Воинское", "value": "MARTIAL" }
+                            ]
+                            """)
+            )
+    )
+    public Collection<SelectOptionDto> getWeaponGroups() {
+        return dictionariesService.getWeaponGroups();
+    }
+
     @Operation(summary = "Свойства оружия")
     @GetMapping("/weapon/properties")
     @ApiResponse(
