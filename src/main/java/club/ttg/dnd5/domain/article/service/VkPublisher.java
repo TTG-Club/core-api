@@ -7,7 +7,6 @@ import club.ttg.dnd5.domain.image.service.ImageConverter;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.MultipartBodyBuilder;
@@ -33,8 +32,8 @@ import java.util.stream.Stream;
  * Ничего не знает про БД и транзакции — только строит текст и делает HTTP-вызовы. Пост — обычный текст
  * (VK не рендерит форматирование, см. {@link VkTextFormatter}): заголовок + текст, обложку заливаем на
  * стену файлом из S3 (см. {@link ArticleImageSource}) — предварительно перекодировав её из WebP в JPEG/PNG,
- * потому что upload-сервер VK WebP не принимает. С ключом сообщества залить фото нельзя — тогда к посту
- * идёт ссылка на запись, и обложку показывает карточка ссылки (см. {@link #withCoverLink}). В отличие от Telegram/Discord пост один (стена — это
+ * потому что upload-сервер VK WebP не принимает. С ключом сообщества залить фото нельзя (ошибка 27), и обходного
+ * пути нет — пост уходит без картинки (см. {@link #uploadCover(Article)}). В отличие от Telegram/Discord пост один (стена — это
  * лента, дробить новость на несколько записей неуместно): очень длинный текст усекаем до лимита VK.
  * <p>
  * Пост уходит от имени сообщества ({@code wall.post}, {@code owner_id=-<groupId>}, {@code from_group=1});
@@ -58,9 +57,6 @@ public class VkPublisher {
 
     /** «Method is unavailable with group auth»: метод недоступен с ключом сообщества. */
     private static final int GROUP_AUTH_ERROR_CODE = 27;
-
-    /** «One of the parameters specified was missing or invalid» — в т.ч. ВК не собрал карточку ссылки. */
-    private static final int INVALID_PARAM_ERROR_CODE = 100;
 
     /** Коды ошибок VK, при которых имеет смысл повторить (временные). Остальное — перманентный отказ. */
     private static final Set<Integer> TRANSIENT_ERROR_CODES = Set.of(
@@ -117,10 +113,6 @@ public class VkPublisher {
     private final VkTextFormatter formatter;
     private final ArticleImageSource imageSource;
 
-    /** Публичный адрес сайта: база ссылки на запись, которую прикладываем к посту вместо фото. */
-    @Value("${app.url:https://ttg.club}")
-    private String appUrl;
-
     /**
      * Отправляет новый пост на стену сообщества (одной записью). Обложка — best-effort: если её не удалось
      * залить по перманентной причине (напр. VK не принял картинку), пост уходит текстом.
@@ -139,7 +131,7 @@ public class VkPublisher {
         }
         String attachment = cover.attachment();
 
-        ApiOutcome outcome = withCoverLink(article, attachment, (text, attachments) -> {
+        ApiOutcome outcome = withVideo(article, attachment, (text, attachments) -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("owner_id", ownerId());
             params.add("from_group", "1");
@@ -195,7 +187,7 @@ public class VkPublisher {
             uploadedAttachment = cover.attachment();
         }
 
-        ApiOutcome outcome = withCoverLink(article, attachment, (text, attachments) -> {
+        ApiOutcome outcome = withVideo(article, attachment, (text, attachments) -> {
             MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
             params.add("owner_id", ownerId());
             params.add("post_id", String.valueOf(article.getVkPostId()));
@@ -227,42 +219,6 @@ public class VkPublisher {
             // Поста уже нет / нельзя удалить — считаем обработанным (больше не пытаемся).
             case REJECTED -> EditResult.GIVE_UP;
         };
-    }
-
-    /**
-     * Отправляет пост, подставляя вместо незалитой обложки ссылку на запись на сайте. Ключу сообщества ВК
-     * не даёт залить фото на стену (ошибка 27), а фото из альбома сообщений молча выбрасывает из поста —
-     * поэтому без залитого фото прикладываем ссылку: ВК сам строит под ней карточку с обложкой из
-     * {@code og:image} страницы (сайт отдаёт её JPEG-ом, см. {@link ArticleCoverService}). Если ВК карточку
-     * не собрал (ошибка 100 — например, страница ещё не отдаёт картинку), пост уходит без ссылки:
-     * новость важнее обложки.
-     */
-    private ApiOutcome withCoverLink(Article article, String photoAttachment, PostCall call) {
-        String link = StringUtils.hasText(photoAttachment) ? null : coverLink(article);
-        if (link == null) {
-            return withVideo(article, photoAttachment, call);
-        }
-        ApiOutcome outcome = withVideo(article, link, call);
-        if (outcome.result() != SendResult.REJECTED || outcome.errorCode() != INVALID_PARAM_ERROR_CODE) {
-            return outcome;
-        }
-        log.info("VK не собрал карточку ссылки {} для {} — отправляю без обложки", link, article.getUrl());
-        return withVideo(article, null, call);
-    }
-
-    /**
-     * Ссылка на запись на сайте — вложение-карточка вместо фото. {@code null} — у записи нет обложки (без
-     * картинки ВК карточку не строит и отказывает весь пост) либо {@code app.url} не публичный.
-     */
-    private String coverLink(Article article) {
-        if (!StringUtils.hasText(article.getPreviewImageUrl()) || !StringUtils.hasText(article.getUrl())) {
-            return null;
-        }
-        String base = appUrl == null ? "" : appUrl.trim();
-        if (!(base.startsWith("http://") || base.startsWith("https://")) || base.contains("localhost")) {
-            return null;
-        }
-        return (base.endsWith("/") ? base.substring(0, base.length() - 1) : base) + "/articles/" + article.getUrl();
     }
 
     /**
@@ -319,8 +275,9 @@ public class VkPublisher {
 
     /**
      * Заливает обложку на стену сообщества ({@link CoverRoute#WALL}) и возвращает строку вложения для поста.
-     * Это удаётся только пользовательскому токену админа: ключу сообщества VK отвечает ошибкой 27, и тогда
-     * вместо фото к посту идёт ссылка на запись (см. {@link #withCoverLink}). Best-effort: нет картинки или
+     * Это удаётся только пользовательскому токену админа: ключу сообщества VK отвечает ошибкой 27. Обходы не
+     * работают (проверено вживую 03.12.2026): фото из альбома сообщений ВК выбрасывает из поста, а ссылку
+     * вложением без залитого фото отклоняет ({@code link_photo_sizing_rule}). Best-effort: нет картинки или
      * перманентный отказ VK → {@link Cover#none()}; временный сбой → {@link Cover#retry()} (повторить весь пост).
      */
     private Cover uploadCover(Article article) {
@@ -347,7 +304,7 @@ public class VkPublisher {
         // принимает в wall.post без ошибки, но молча выбрасывает из поста (проверено вживую 03.12.2026).
         Cover cover = uploadCover(article, encoded, filename, CoverRoute.WALL);
         if (cover == null) {
-            log.info("VK не дал загрузить обложку на стену для {} (ключ сообщества?) — приложу ссылку на запись",
+            log.info("VK не дал загрузить обложку на стену для {} (ключ сообщества?) — отправляю текстом",
                     article.getUrl());
             return Cover.none();
         }

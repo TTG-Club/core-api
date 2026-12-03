@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
@@ -26,22 +25,16 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 /**
- * Обложка поста ВК при ключе сообщества: залить фото на стену ему нельзя (ошибка 27), поэтому к посту идёт
- * ссылка на запись — ВК показывает обложку карточкой ссылки (см. {@link VkPublisher}).
+ * Пост ВК при ключе сообщества: залить фото на стену ему нельзя (ошибка 27), и пост уходит текстом
+ * (см. {@link VkPublisher}).
  */
 class VkPublisherTest {
 
     private static final String API_URL = "https://api.vk.com/method";
-    private static final String SITE_URL = "https://ttg.club";
     private static final String COVER_PATH = "/s3/articles/cover.webp";
-    /** Ссылка на {@link #article()} в теле формы (url-encoded). */
-    private static final String LINK_PARAM = "attachments=https%3A%2F%2Fttg.club%2Farticles%2Fbestiary-update";
 
     private static final String GROUP_AUTH_ERROR = "{\"error\":{\"error_code\":27,"
             + "\"error_msg\":\"Group authorization failed: method is unavailable with group auth.\"}}";
-    private static final String NO_LINK_PHOTO_ERROR = "{\"error\":{\"error_code\":100,"
-            + "\"error_msg\":\"One of the parameters specified was missing or invalid: "
-            + "Violated: link_photo_sizing_rule. No photo given\"}}";
     private static final String POSTED = "{\"response\":{\"post_id\":2475}}";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -65,50 +58,22 @@ class VkPublisherTest {
 
         publisher = new VkPublisher(restClientBuilder.build(), properties,
                 new VkTextFormatter(new VttgMarkupConverter(objectMapper), objectMapper), imageSource);
-        ReflectionTestUtils.setField(publisher, "appUrl", SITE_URL);
     }
 
     @Test
-    void groupKeyAttachesArticleLinkInsteadOfPhoto() {
+    void groupKeyPostGoesOutAsTextWithoutFallbackUploads() {
+        // Ключу сообщества ВК не даёт залить фото на стену (27). Обходы (альбом сообщений, ссылка-карточка)
+        // ВК молча режет или отклоняет — поэтому после отказа сразу постим текстом, без лишних вызовов.
         server.expect(requestTo(API_URL + "/photos.getWallUploadServer"))
                 .andRespond(withSuccess(GROUP_AUTH_ERROR, MediaType.APPLICATION_JSON));
         server.expect(requestTo(API_URL + "/wall.post"))
-                .andExpect(content().string(containsString(LINK_PARAM)))
+                .andExpect(content().string(not(containsString("attachments"))))
                 .andRespond(withSuccess(POSTED, MediaType.APPLICATION_JSON));
 
         VkPublisher.PublishResult result = publisher.publish(article());
 
         assertEquals(VkPublisher.PublishResult.Status.POSTED, result.status());
         assertEquals(2475L, result.postId());
-        server.verify();
-    }
-
-    @Test
-    void postGoesOutWithoutLinkWhenVkCannotBuildCard() {
-        server.expect(requestTo(API_URL + "/photos.getWallUploadServer"))
-                .andRespond(withSuccess(GROUP_AUTH_ERROR, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(API_URL + "/wall.post"))
-                .andExpect(content().string(containsString(LINK_PARAM)))
-                .andRespond(withSuccess(NO_LINK_PHOTO_ERROR, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(API_URL + "/wall.post"))
-                .andExpect(content().string(not(containsString("attachments"))))
-                .andRespond(withSuccess(POSTED, MediaType.APPLICATION_JSON));
-
-        assertEquals(VkPublisher.PublishResult.Status.POSTED, publisher.publish(article()).status());
-        server.verify();
-    }
-
-    @Test
-    void articleWithoutCoverGoesWithoutLink() {
-        // Без картинки ВК карточку ссылки не строит и отказывает весь пост — ссылку не прикладываем.
-        Article article = article();
-        article.setPreviewImageUrl(null);
-
-        server.expect(requestTo(API_URL + "/wall.post"))
-                .andExpect(content().string(not(containsString("attachments"))))
-                .andRespond(withSuccess(POSTED, MediaType.APPLICATION_JSON));
-
-        assertEquals(VkPublisher.PublishResult.Status.POSTED, publisher.publish(article).status());
         server.verify();
     }
 
