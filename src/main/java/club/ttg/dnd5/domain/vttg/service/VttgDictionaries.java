@@ -8,8 +8,10 @@ import club.ttg.dnd5.domain.common.dictionary.Language;
 import club.ttg.dnd5.domain.common.dictionary.SenseType;
 import club.ttg.dnd5.domain.common.dictionary.Skill;
 import club.ttg.dnd5.domain.common.dictionary.WeaponCategory;
+import club.ttg.dnd5.domain.common.dictionary.WeaponGroup;
 import club.ttg.dnd5.domain.common.model.mechanics.CounterRestRule;
 import club.ttg.dnd5.domain.common.model.mechanics.ResourceRecovery;
+import club.ttg.dnd5.domain.item.model.weapon.Property;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgFeatData;
 import org.springframework.util.StringUtils;
 
@@ -89,6 +91,36 @@ final class VttgDictionaries {
 
     static List<String> weaponCategories(Collection<WeaponCategory> categories) {
         return map(categories, VttgDictionaries::weaponCategory).stream().distinct().toList();
+    }
+
+    /** Группа оружия: {@code SIMPLE → "simple"}, {@code MARTIAL → "martial"}. */
+    static String weaponGroup(WeaponGroup group) {
+        return group == null ? null : group.name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Свойство оружия в словаре VTTG. Общее для предметов (свойства оружия) и классов
+     * (владение «воинским оружием со свойством …»), чтобы ключи не разошлись.
+     *
+     * @return ключ либо {@code null}, если точного соответствия в формате VTTG нет
+     *         ({@code RANGE}, {@code BURST_FIRE}, {@code MAGAZINE}) — такое свойство опускают
+     */
+    static String weaponProperty(Property property) {
+        if (property == null) {
+            return null;
+        }
+        return switch (property) {
+            case AMMUNITION -> "ammunition";
+            case FINESSE -> "finesse";
+            case HEAVY -> "heavy";
+            case LIGHT -> "light";
+            case LOADING -> "loading";
+            case REACH -> "reach";
+            case THROWN -> "thrown";
+            case TWO_HANDED -> "two-handed";
+            case VERSATILE -> "versatile";
+            case RANGE, BURST_FIRE, MAGAZINE -> null;
+        };
     }
 
     /** Тип урона. */

@@ -16,6 +16,7 @@ import club.ttg.dnd5.domain.character_class.model.ClassTableItem;
 import club.ttg.dnd5.domain.character_class.model.MulticlassProficiency;
 import club.ttg.dnd5.domain.character_class.model.SkillProficiency;
 import club.ttg.dnd5.domain.character_class.model.WeaponProficiency;
+import club.ttg.dnd5.domain.character_class.model.WeaponPropertyFilter;
 import club.ttg.dnd5.domain.character_class.model.ClassTableColumnPurpose;
 import club.ttg.dnd5.domain.character_class.model.mechanics.ClassMechanics;
 import club.ttg.dnd5.domain.common.dictionary.Ability;
@@ -51,6 +52,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Маппер класса TTG Club в формат компендиума VTTG ({@code type = "class"}, эталон
@@ -862,15 +864,34 @@ public class VttgClassMapper {
         return StringUtils.hasText(value) ? value.trim() : null;
     }
 
+    /**
+     * Владения оружием: сначала категории ({@code simple}/{@code martial}/…), за ними
+     * владения по свойству ключом {@code <группа>:<свойство>} — {@code martial:finesse}.
+     * Свойство без ключа VTTG (см. {@link VttgDictionaries#weaponProperty}) опускается.
+     */
     private List<String> weapon(WeaponProficiency proficiency) {
-        if (proficiency == null || proficiency.getCategory() == null) {
+        if (proficiency == null) {
             return List.of();
         }
-        return proficiency.getCategory().stream()
-                .filter(Objects::nonNull)
-                .map(this::weaponCategory)
+        Stream<String> categories = proficiency.getCategory() == null ? Stream.empty()
+                : proficiency.getCategory().stream()
+                        .filter(Objects::nonNull)
+                        .map(this::weaponCategory);
+        Stream<String> filters = proficiency.getPropertyFilters() == null ? Stream.empty()
+                : proficiency.getPropertyFilters().stream()
+                        .filter(Objects::nonNull)
+                        .map(this::weaponPropertyFilter)
+                        .filter(Objects::nonNull);
+        return Stream.concat(categories, filters)
                 .distinct()
                 .toList();
+    }
+
+    /** Владение по свойству: {@code MARTIAL + FINESSE → "martial:finesse"}; {@code null}, если ключа нет. */
+    private String weaponPropertyFilter(WeaponPropertyFilter filter) {
+        String group = VttgDictionaries.weaponGroup(filter.group());
+        String property = VttgDictionaries.weaponProperty(filter.property());
+        return group == null || property == null ? null : group + ":" + property;
     }
 
     /** Категория оружия эталона: рукопашное/дальнобойное сворачивается в simple/martial. */

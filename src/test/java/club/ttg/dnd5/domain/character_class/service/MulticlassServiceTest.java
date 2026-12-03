@@ -8,6 +8,9 @@ import club.ttg.dnd5.domain.character_class.model.ClassTableColumn;
 import club.ttg.dnd5.domain.character_class.model.ClassTableItem;
 import club.ttg.dnd5.domain.character_class.model.MulticlassProficiency;
 import club.ttg.dnd5.domain.character_class.model.WeaponProficiency;
+import club.ttg.dnd5.domain.character_class.model.WeaponPropertyFilter;
+import club.ttg.dnd5.domain.common.dictionary.WeaponGroup;
+import club.ttg.dnd5.domain.item.model.weapon.Property;
 import club.ttg.dnd5.domain.character_class.repository.ClassRepository;
 import club.ttg.dnd5.domain.character_class.rest.dto.ClassFeatureDto;
 import club.ttg.dnd5.domain.character_class.rest.dto.MulticlassInfo;
@@ -73,6 +76,43 @@ class MulticlassServiceTest {
         ArgumentCaptor<CharacterClass> captor = ArgumentCaptor.forClass(CharacterClass.class);
         verify(multiclassMapper).toMulticlassResponse(captor.capture());
         assertTrue(captor.getValue().getWeaponProficiency().getCategory().contains(WeaponCategory.SIMPLE_MELEE));
+    }
+
+    @Test
+    void getMulticlassMergesWeaponPropertyFiltersWithoutDuplicates() {
+        CharacterClass mainClass = characterClass("main");
+        mainClass.setWeaponProficiency(new WeaponProficiency(Set.of(WeaponCategory.SIMPLE_MELEE),
+                List.of(new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.FINESSE)), null));
+
+        CharacterClass addedClass = characterClass("added");
+        MulticlassProficiency multiclassProficiency = new MulticlassProficiency();
+        multiclassProficiency.setWeapon(new WeaponProficiency(null,
+                List.of(new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.FINESSE),
+                        new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.LIGHT)),
+                null));
+        addedClass.setMulticlassProficiency(multiclassProficiency);
+
+        MulticlassRequest request = new MulticlassRequest();
+        request.setUrl("main");
+        request.setLevel(1);
+        MulticlassDto addedClassRequest = new MulticlassDto();
+        addedClassRequest.setUrl("added");
+        addedClassRequest.setLevel(1);
+        request.setClasses(List.of(addedClassRequest));
+
+        when(classRepository.findById("main")).thenReturn(Optional.of(mainClass));
+        when(classRepository.findById("added")).thenReturn(Optional.of(addedClass));
+        when(multiclassMapper.toMulticlassResponse(any(CharacterClass.class))).thenReturn(new MulticlassResponse());
+
+        service.getMulticlass(request);
+
+        ArgumentCaptor<CharacterClass> captor = ArgumentCaptor.forClass(CharacterClass.class);
+        verify(multiclassMapper).toMulticlassResponse(captor.capture());
+        assertEquals(List.of(new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.FINESSE),
+                        new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.LIGHT)),
+                captor.getValue().getWeaponProficiency().getPropertyFilters());
+        // Исходный класс не изменился: фильтры скопированы, а не разделены.
+        assertEquals(1, mainClass.getWeaponProficiency().getPropertyFilters().size());
     }
 
     @Test

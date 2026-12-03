@@ -45,6 +45,9 @@ import club.ttg.dnd5.domain.common.model.mechanics.SpellListGroup;
 import club.ttg.dnd5.domain.common.rest.dto.Name;
 import club.ttg.dnd5.domain.character_class.model.SkillProficiency;
 import club.ttg.dnd5.domain.character_class.model.WeaponProficiency;
+import club.ttg.dnd5.domain.character_class.model.WeaponPropertyFilter;
+import club.ttg.dnd5.domain.common.dictionary.WeaponGroup;
+import club.ttg.dnd5.domain.item.model.weapon.Property;
 import club.ttg.dnd5.domain.source.model.Source;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -54,6 +57,7 @@ import club.ttg.dnd5.domain.item.repository.ItemRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -1353,6 +1357,68 @@ class VttgClassMapperTest {
         JsonNode multi = json.get("multiclassProficiencies");
         assertEquals("длинные мечи", multi.get("weaponsCustom").asText());
         assertFalse(multi.has("armorCustom"));
+    }
+
+    /**
+     * Плут 2024: простое оружие и воинское со свойством Фехтовальное или Лёгкое. Фильтры
+     * идут в тот же список владений ключом «группа:свойство» после категорий.
+     */
+    @Test
+    void mapsWeaponProficiencyByProperty() {
+        CharacterClass rogue = baseClass("rogue", "Плут", "Rogue");
+        rogue.setCasterType(CasterType.NONE);
+        rogue.setWeaponProficiency(new WeaponProficiency(
+                new LinkedHashSet<>(List.of(WeaponCategory.SIMPLE_MELEE, WeaponCategory.SIMPLE_RANGED)),
+                List.of(new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.FINESSE),
+                        new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.LIGHT)),
+                null));
+
+        JsonNode json = json(rogue);
+        assertEquals("[\"simple\",\"martial:finesse\",\"martial:light\"]",
+                json.get("weaponProficiencies").toString());
+    }
+
+    /** Без фильтров по свойству список владений прежний — только категории. */
+    @Test
+    void weaponProficienciesWithoutPropertyFiltersUnchanged() {
+        CharacterClass fighter = baseClass("fighter", "Воин", "Fighter");
+        fighter.setCasterType(CasterType.NONE);
+        fighter.setWeaponProficiency(new WeaponProficiency(
+                new LinkedHashSet<>(List.of(WeaponCategory.SIMPLE_MELEE, WeaponCategory.MATERIAL_MELEE)),
+                List.of(),
+                null));
+
+        assertEquals("[\"simple\",\"martial\"]", json(fighter).get("weaponProficiencies").toString());
+    }
+
+    /** Свойство без ключа VTTG (Дистанция) не выгружается — как у свойств предметов. */
+    @Test
+    void omitsPropertyFilterWithoutVttgKey() {
+        CharacterClass monk = baseClass("monk", "Монах", "Monk");
+        monk.setCasterType(CasterType.NONE);
+        monk.setWeaponProficiency(new WeaponProficiency(
+                null,
+                List.of(new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.RANGE),
+                        new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.LIGHT)),
+                null));
+
+        assertEquals("[\"martial:light\"]", json(monk).get("weaponProficiencies").toString());
+    }
+
+    /** У мультикласса фильтры по свойству выгружаются в {@code weapons} тем же ключом. */
+    @Test
+    void mapsMulticlassWeaponProficiencyByProperty() {
+        CharacterClass rogue = baseClass("rogue", "Плут", "Rogue");
+        rogue.setCasterType(CasterType.NONE);
+        MulticlassProficiency multiclass = new MulticlassProficiency();
+        multiclass.setWeapon(new WeaponProficiency(
+                null,
+                List.of(new WeaponPropertyFilter(WeaponGroup.MARTIAL, Property.FINESSE)),
+                null));
+        rogue.setMulticlassProficiency(multiclass);
+
+        assertEquals("[\"martial:finesse\"]",
+                json(rogue).get("multiclassProficiencies").get("weapons").toString());
     }
 
     /** Основные характеристики: список из двух выводится вместе с разделителем. */
