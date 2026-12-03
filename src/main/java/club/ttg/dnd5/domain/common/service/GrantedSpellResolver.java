@@ -1,6 +1,5 @@
 package club.ttg.dnd5.domain.common.service;
 
-import club.ttg.dnd5.domain.character_class.model.CharacterClass;
 import club.ttg.dnd5.domain.common.model.EntityRef;
 import club.ttg.dnd5.domain.common.model.mechanics.ClassSpellListGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
@@ -11,8 +10,10 @@ import club.ttg.dnd5.domain.common.rest.dto.FeatSpellListGroupResponse;
 import club.ttg.dnd5.domain.common.rest.dto.GrantedSpellResponse;
 import club.ttg.dnd5.domain.spell.model.Spell;
 import club.ttg.dnd5.domain.spell.repository.SpellRepository;
+import club.ttg.dnd5.domain.spell.rest.dto.SpellAffiliationDto;
 import club.ttg.dnd5.domain.spell.rest.dto.SpellShortResponse;
 import club.ttg.dnd5.domain.spell.rest.mapper.SpellMapper;
+import club.ttg.dnd5.domain.spell.service.SpellShortAssembler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -41,6 +42,7 @@ import java.util.stream.Collectors;
 public class GrantedSpellResolver {
     private final SpellRepository spellRepository;
     private final SpellMapper spellMapper;
+    private final SpellShortAssembler spellShortAssembler;
 
     /**
      * Достаёт записи справочника по ссылкам механики — одним запросом на список.
@@ -120,8 +122,8 @@ public class GrantedSpellResolver {
             }
             var spell = spellsByUrl.get(ref.getUrl());
             if (spell != null) {
-                put(byUrl, new GrantedSpellResponse(spell, ref.getRequiredLevel(), null,
-                        ref.getSpellcastingAbility(), ref.getAlwaysPrepared()));
+                put(byUrl, new GrantedSpellResponse(spell, ref.getRequiredLevel(),
+                        slotLimit(ref.getLimitedBySlots()), ref.getSpellcastingAbility(), ref.getAlwaysPrepared()));
             }
         }
 
@@ -129,7 +131,7 @@ public class GrantedSpellResolver {
             if (classList == null) {
                 continue;
             }
-            Boolean limitedBySlots = Boolean.TRUE.equals(classList.getMaxLevelFromSlots()) ? Boolean.TRUE : null;
+            Boolean limitedBySlots = slotLimit(classList.getMaxLevelFromSlots());
             for (String classUrl : classUrls(classList)) {
                 for (SpellShortResponse spell : spellsByClassUrl.getOrDefault(classUrl, List.of())) {
                     if (matchesLevel(classList, spell)) {
@@ -192,16 +194,17 @@ public class GrantedSpellResolver {
         var result = new LinkedHashMap<String, List<SpellShortResponse>>();
         var seen = new HashSet<String>();
 
-        for (Spell spell : spellRepository.findAllShortByClassUrlIn(wanted)) {
-            // Соединение с таблицей принадлежности может отдать запись дважды: заклинание
-            // доступно двум названным классам, а строки соединения — две
-            if (!seen.add(spell.getUrl())) {
-                continue;
-            }
-            var response = spellMapper.toShort(spell);
-            for (CharacterClass affiliation : Optional.ofNullable(spell.getClassAffiliation())
-                    .orElse(Set.of())) {
-                if (affiliation != null && wanted.contains(affiliation.getUrl())) {
+        // Соединение с таблицей принадлежности может отдать запись дважды: заклинание
+        // доступно двум названным классам, а строки соединения — две
+        List<Spell> spells = spellRepository.findAllByClassUrlIn(wanted).stream()
+                .filter(spell -> seen.add(spell.getUrl()))
+                .toList();
+
+        // Классы заклинаний приходят строками (слаг, название, источник), а не сущностями:
+        // иначе карточка класса с выдачей «весь список» поднимала бы классы целиком
+        for (SpellShortResponse response : spellShortAssembler.toShort(spells)) {
+            for (SpellAffiliationDto affiliation : response.getClasses()) {
+                if (wanted.contains(affiliation.getUrl())) {
                     result.computeIfAbsent(affiliation.getUrl(), url -> new ArrayList<>()).add(response);
                 }
             }
@@ -241,14 +244,32 @@ public class GrantedSpellResolver {
         return true;
     }
 
-    /** Кладёт заклинание, оставляя за уже лежащим наименьший уровень открытия. */
+    /**
+     * Кладёт заклинание, оставляя за уже лежащим наименьший уровень открытия.
+     *
+     * <p>При равном уровне побеждает вариант без ограничения ячейками: то же заклинание,
+     * выданное и «по ячейкам», и без условий, доступно без условий — иначе выдача
+     * оказалась бы слабее написанного.</p>
+     */
     private static void put(final Map<String, GrantedSpellResponse> byUrl, final GrantedSpellResponse granted) {
         var url = granted.getSpell().getUrl();
         var existing = byUrl.get(url);
 
-        if (existing == null || isEarlier(granted.getRequiredLevel(), existing.getRequiredLevel())) {
+        if (existing == null || isEarlier(granted.getRequiredLevel(), existing.getRequiredLevel())
+                || (Objects.equals(granted.getRequiredLevel(), existing.getRequiredLevel())
+                && isLimited(existing) && !isLimited(granted))) {
             byUrl.put(url, granted);
         }
+    }
+
+    /** Отметка «по ячейкам» для ответа: только {@code true}, снятая опускается. */
+    private static Boolean slotLimit(final Boolean flag) {
+        return Boolean.TRUE.equals(flag) ? Boolean.TRUE : null;
+    }
+
+    /** Ограничено ли заклинание ячейками персонажа. */
+    private static boolean isLimited(final GrantedSpellResponse granted) {
+        return Boolean.TRUE.equals(granted.getLimitedBySlots());
     }
 
     /** Раньше ли открывается уровень {@code candidate}; пустой уровень — «сразу». */

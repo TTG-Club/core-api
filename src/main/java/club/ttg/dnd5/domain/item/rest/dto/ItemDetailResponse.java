@@ -2,6 +2,7 @@ package club.ttg.dnd5.domain.item.rest.dto;
 
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.common.rest.dto.BaseResponse;
+import club.ttg.dnd5.domain.common.rest.dto.EquipmentItemDto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
@@ -35,4 +36,13 @@ public class ItemDetailResponse extends BaseResponse {
     @Schema(description = "Активные эффекты предмета")
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<ActiveEffect> activeEffects;
+
+    /** Содержимое набора с актуальными названиями предметов; пустое в ответ не пишется. */
+    @Schema(description = "Содержимое набора")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<EquipmentItemDto> contents;
+
+    /** Число использований; не задано — счётчика нет. */
+    @Schema(description = "Число использований", example = "10")
+    private Integer uses;
 }

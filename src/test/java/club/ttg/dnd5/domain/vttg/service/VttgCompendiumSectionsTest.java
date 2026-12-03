@@ -2,10 +2,15 @@ package club.ttg.dnd5.domain.vttg.service;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VttgCompendiumSectionsTest {
     private final VttgCompendiumSections sections = new VttgCompendiumSections();
@@ -102,6 +107,74 @@ class VttgCompendiumSectionsTest {
 
         assertEquals("Зелья", potions.get("name"));
         assertEquals("equipment", potions.get("dataKind"));
+    }
+
+    /** Форматы значений, которые система D&D умеет подписать по-русски. */
+    private static final Set<String> KNOWN_FORMATS = Set.of(
+            "string", "spellLevel", "spellSchool", "spellClass",
+            "challengeRating", "creatureType", "creatureSize", "itemRarity");
+
+    /** Все листы дерева {@code /changes} плюс разделы {@code /manifest} — оба пути доставки вида. */
+    private List<Map<String, Object>> allViews() {
+        List<Map<String, Object>> views = new ArrayList<>();
+        collectLeafViews(sections.changesTree(), views);
+        sections.all().forEach(section -> views.add(section.view()));
+        return views;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void collectLeafViews(List<Map<String, Object>> nodes, List<Map<String, Object>> views) {
+        for (Map<String, Object> node : nodes) {
+            if (node.containsKey("children")) {
+                collectLeafViews((List<Map<String, Object>>) node.get("children"), views);
+            } else {
+                assertNotNull(node.get("view"), () -> "у листа нет view: " + node.get("section"));
+                views.add((Map<String, Object>) node.get("view"));
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> filters(Map<String, Object> view) {
+        return (List<Map<String, Object>>) view.get("filters");
+    }
+
+    /** Ни одного раздела без панели фильтров: у каждого листа вид {@code filtered}. */
+    @Test
+    void everyLeafHasFilteredView() {
+        for (Map<String, Object> view : allViews()) {
+            assertEquals("filtered", view.get("layout"));
+            assertFalse(filters(view).isEmpty());
+        }
+    }
+
+    /**
+     * Последний фильтр каждого раздела — «Источник»: {@code id=source} (по нему окно подписывает
+     * значения сокращением книги), без {@code format}, свёрнут.
+     */
+    @Test
+    void everyLeafEndsWithCollapsedSourceFilter() {
+        for (Map<String, Object> view : allViews()) {
+            Map<String, Object> last = filters(view).getLast();
+            assertEquals("source", last.get("id"));
+            assertEquals("enum", last.get("type"));
+            assertEquals("sourceKey", last.get("path"));
+            assertEquals(true, last.get("collapsed"));
+            assertFalse(last.containsKey("format"));
+        }
+    }
+
+    /** У enum-фильтров (кроме источника) формат из тех, что система умеет подписать — сырых ключей нет. */
+    @Test
+    void enumFiltersUseKnownFormats() {
+        for (Map<String, Object> view : allViews()) {
+            for (Map<String, Object> filter : filters(view)) {
+                if ("enum".equals(filter.get("type")) && !"source".equals(filter.get("id"))) {
+                    assertTrue(KNOWN_FORMATS.contains(filter.get("format")),
+                            () -> "неизвестный формат у фильтра " + filter.get("id") + ": " + filter.get("format"));
+                }
+            }
+        }
     }
 
     /** Глоссарий — отдельный лист дерева: слаг совпадает с {@code section} записей, есть фильтр категорий. */

@@ -565,6 +565,20 @@ class VttgItemMapperTest {
         assertFalse(json(rope).has("container"));
     }
 
+    /** Использования уходят в формате зарядов: полный остаток, возврат вручную. */
+    @Test
+    void exportsUsesAsManualCharges() {
+        Item kit = baseItem("healers-kit-phb", "Набор целителя", "Healer's Kit");
+        kit.setUses(10);
+        JsonNode uses = json(kit).get("uses");
+        assertEquals(10, uses.get("max").asInt());
+        assertEquals(10, uses.get("current").asInt());
+        assertEquals("manual", uses.get("recovery").asText());
+
+        Item rope = baseItem("rope-phb", "Верёвка", "Rope");
+        assertFalse(json(rope).has("uses"));
+    }
+
     private JsonNode json(Item item) {
         return objectMapper.valueToTree(mapper.toVttg(item));
     }

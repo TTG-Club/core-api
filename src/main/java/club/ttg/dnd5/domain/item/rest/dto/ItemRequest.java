@@ -2,6 +2,7 @@ package club.ttg.dnd5.domain.item.rest.dto;
 
 import club.ttg.dnd5.domain.common.dictionary.Coin;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
+import club.ttg.dnd5.domain.common.model.EquipmentItem;
 import club.ttg.dnd5.domain.common.rest.dto.BaseRequest;
 import club.ttg.dnd5.domain.item.model.Armor;
 import club.ttg.dnd5.domain.item.model.ItemCategory;
@@ -88,6 +89,45 @@ public class ItemRequest extends BaseRequest {
     public void setContainer(ItemContainer container) {
         this.container = container;
         this.containerSet = true;
+    }
+
+    /**
+     * Содержимое набора: позиции со ссылкой на предмет и количеством. Пустой список или
+     * {@code null} — предмет не набор.
+     *
+     * <p>Как и {@link #container}, меняется, только если запрос прислал поле.</p>
+     */
+    @Schema(description = "Содержимое набора; поле не прислано — остаётся как было",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    private List<EquipmentItem> contents;
+
+    /** Прислал ли запрос поле {@link #contents}. */
+    @JsonIgnore
+    @Schema(hidden = true)
+    private boolean contentsSet;
+
+    public void setContents(List<EquipmentItem> contents) {
+        this.contents = contents;
+        this.contentsSet = true;
+    }
+
+    /**
+     * Число использований предмета («Набор целителя» — 10). {@code null} — счётчика нет.
+     *
+     * <p>Как и {@link #container}, меняется, только если запрос прислал поле.</p>
+     */
+    @Schema(description = "Число использований; null — счётчика нет; поле не прислано — остаётся как было",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED, example = "10")
+    private Integer uses;
+
+    /** Прислал ли запрос поле {@link #uses}. */
+    @JsonIgnore
+    @Schema(hidden = true)
+    private boolean usesSet;
+
+    public void setUses(Integer uses) {
+        this.uses = uses;
+        this.usesSet = true;
     }
 
     /**

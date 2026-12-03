@@ -1,6 +1,7 @@
 package club.ttg.dnd5.domain.item.rest.mapper;
 
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
+import club.ttg.dnd5.domain.common.model.EquipmentItem;
 import club.ttg.dnd5.domain.item.model.Item;
 import club.ttg.dnd5.domain.item.model.ItemContainer;
 import club.ttg.dnd5.domain.item.model.ItemType;
@@ -67,6 +68,42 @@ class ItemMapperTest {
 
         ItemRequest form = mapper.toRequest(item);
         assertFalse(json.readTree(json.writeValueAsString(form)).has("containerSet"));
+    }
+
+    /**
+     * Содержимое набора и число использований меняются, только если запрос их прислал;
+     * пустой список и ноль использований хранятся как «нет».
+     */
+    @Test
+    void kitFieldsChangeOnlyWhenRequestSendsThem() throws Exception {
+        Item item = new Item();
+        item.setContents(List.of(new EquipmentItem("rope-phb", "Верёвка", 1, null)));
+        item.setUses(10);
+
+        ObjectMapper json = new ObjectMapper();
+        mapper.updateEntity(json.readValue("{\"name\":{\"rus\":\"Набор\"}}", ItemRequest.class), null, item);
+        assertEquals(1, item.getContents().size());
+        assertEquals(10, item.getUses());
+
+        mapper.updateEntity(json.readValue(
+                "{\"contents\":[{\"url\":\"torch-phb\",\"name\":\"Факел\",\"quantity\":10}],\"uses\":5}",
+                ItemRequest.class), null, item);
+        assertEquals("torch-phb", item.getContents().getFirst().getUrl());
+        assertEquals(10, item.getContents().getFirst().getQuantity());
+        assertEquals(5, item.getUses());
+
+        mapper.updateEntity(json.readValue("{\"contents\":[],\"uses\":0}", ItemRequest.class), null, item);
+        assertNull(item.getContents());
+        assertNull(item.getUses());
+
+        Item created = mapper.toEntity(json.readValue("{\"uses\":10}", ItemRequest.class), null);
+        assertEquals(10, created.getUses());
+
+        item.setUses(10);
+        var form = json.readTree(json.writeValueAsString(mapper.toRequest(item)));
+        assertEquals(10, form.get("uses").asInt());
+        assertFalse(form.has("usesSet"));
+        assertFalse(form.has("contentsSet"));
     }
 
     /** Части урона и боевые поля оружия доезжают до записи и обратно в форму. */
