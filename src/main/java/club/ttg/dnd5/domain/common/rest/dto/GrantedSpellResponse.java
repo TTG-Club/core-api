@@ -9,6 +9,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 /**
  * Выдаваемое записью справочника заклинание: запись каталога плюс уровень, с которого оно
  * доступно.
@@ -60,6 +62,17 @@ public class GrantedSpellResponse {
     private Ability spellcastingAbility;
 
     /**
+     * Характеристики, из которых игрок выбирает одну при взятии записи: «Интеллект,
+     * Мудрость или Харизма (на ваш выбор)». Пишется, только когда вариантов два и
+     * больше: одна характеристика лежит в {@link #spellcastingAbility}, и выбирать там
+     * нечего. При заданном выборе {@link #spellcastingAbility} пустое — иначе
+     * потребитель, не знающий о выборе, посчитал бы заклинания от первого варианта.
+     */
+    @Schema(description = "Характеристики на выбор игрока для заклинаний группы",
+            examples = {"[\"INTELLIGENCE\", \"WISDOM\", \"CHARISMA\"]"})
+    private List<Ability> spellcastingAbilityOptions;
+
+    /**
      * ЭТО заклинание не нужно готовить. {@code null} — группа отметку не задаёт, и
      * потребитель берёт её у записи.
      */
@@ -67,10 +80,10 @@ public class GrantedSpellResponse {
     private Boolean alwaysPrepared;
 
     public GrantedSpellResponse(SpellShortResponse spell, Integer requiredLevel) {
-        this(spell, requiredLevel, null, null, null);
+        this(spell, requiredLevel, null, null, null, null);
     }
 
     public GrantedSpellResponse(SpellShortResponse spell, Integer requiredLevel, Boolean limitedBySlots) {
-        this(spell, requiredLevel, limitedBySlots, null, null);
+        this(spell, requiredLevel, limitedBySlots, null, null, null);
     }
 }

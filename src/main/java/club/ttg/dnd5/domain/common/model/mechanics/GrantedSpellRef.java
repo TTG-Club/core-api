@@ -9,6 +9,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 /**
  * Ссылка на выдаваемое заклинание вместе с уровнем персонажа, с которого оно доступно.
  *
@@ -52,6 +54,17 @@ public class GrantedSpellRef extends EntityRef {
      */
     @Schema(description = "Характеристика заклинаний группы", examples = {"WISDOM", "CHARISMA"})
     private Ability spellcastingAbility;
+
+    /**
+     * Характеристики, из которых игрок выбирает одну при взятии записи: «Интеллект,
+     * Мудрость или Харизма (на ваш выбор)». Пишется, только когда вариантов два и
+     * больше: одна характеристика лежит в {@link #spellcastingAbility}, и выбирать там
+     * нечего. При заданном выборе {@link #spellcastingAbility} пустое — иначе
+     * потребитель, не знающий о выборе, посчитал бы заклинания от первого варианта.
+     */
+    @Schema(description = "Характеристики на выбор игрока для заклинаний группы",
+            examples = {"[\"INTELLIGENCE\", \"WISDOM\", \"CHARISMA\"]"})
+    private List<Ability> spellcastingAbilityOptions;
 
     /**
      * ЭТИ заклинания не нужно готовить. {@code null} — группа отметку не задаёт, и её
