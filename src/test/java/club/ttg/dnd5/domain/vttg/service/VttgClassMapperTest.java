@@ -682,6 +682,45 @@ class VttgClassMapperTest {
         assertTrue(feature.get("featData") == null || !feature.get("featData").has("grantedClassSpells"));
     }
 
+    /**
+     * Характеристика на выбор игрока доезжает и у умения класса: у списка класса — полем
+     * самого умения, у перечисленных заклинаний — в блоке даров.
+     */
+    @Test
+    void exportsSpellcastingAbilityOptionsOfFeatureGroups() {
+        CharacterClass sorcerer = baseClass("sorcerer", "Чародей", "Sorcerer");
+        ClassFeature spellcasting = feature("spellcasting", 1, "Использование заклинаний", "Магия.");
+
+        List<Ability> options = List.of(Ability.INTELLIGENCE, Ability.WISDOM, Ability.CHARISMA);
+        ClassSpellListGrant classList = new ClassSpellListGrant();
+        classList.setClasses(List.of(new EntityRef("sorcerer-phb", "Чародей")));
+        classList.setSpellcastingAbilityOptions(options);
+        ClassSpellListGrant single = new ClassSpellListGrant();
+        single.setClasses(List.of(new EntityRef("sorcerer-phb", "Чародей")));
+        single.setSpellcastingAbility(Ability.CHARISMA);
+        single.setSpellcastingAbilityOptions(List.of(Ability.CHARISMA));
+        GrantedSpellRef spell = spellRef("misty-step", null, null);
+        spell.setSpellcastingAbilityOptions(options);
+        SpellGrant grant = new SpellGrant();
+        grant.setClassLists(List.of(classList, single));
+        grant.setSpells(List.of(spell));
+        ClassMechanics mechanics = new ClassMechanics();
+        mechanics.setSpells(grant);
+        spellcasting.setMechanics(mechanics);
+        sorcerer.setFeatures(List.of(spellcasting));
+
+        JsonNode feature = json(sorcerer).get("features").get(0);
+        String expected = "[\"intelligence\",\"wisdom\",\"charisma\"]";
+
+        JsonNode groups = feature.get("grantedClassSpells");
+        assertEquals(expected, groups.get(0).get("spellcastingAbilityOptions").toString());
+        assertFalse(groups.get(0).has("spellcastingAbility"));
+        assertFalse(groups.get(1).has("spellcastingAbilityOptions"));
+        assertEquals("charisma", groups.get(1).get("spellcastingAbility").asText());
+        assertEquals(expected, feature.get("featData").get("grantedSpells").get(0)
+                .get("spellcastingAbilityOptions").toString());
+    }
+
     private static GrantedSpellRef spellRef(String url, Integer requiredLevel, Boolean alwaysPrepared) {
         GrantedSpellRef reference = new GrantedSpellRef();
         reference.setUrl(url);

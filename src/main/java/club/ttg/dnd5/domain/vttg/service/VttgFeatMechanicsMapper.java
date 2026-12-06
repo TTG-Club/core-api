@@ -421,7 +421,7 @@ public class VttgFeatMechanicsMapper {
             }
             result.add(new VttgFeatData.GrantedSpell(name == null ? url : name, url,
                     ref.getRequiredLevel(), VttgDictionaries.ability(ref.getSpellcastingAbility()),
-                    ref.getAlwaysPrepared(), flag(ref.getLimitedBySlots())));
+                    abilityOptions(ref.getSpellcastingAbilityOptions()), ref.getAlwaysPrepared(), flag(ref.getLimitedBySlots())));
         }
         return result;
     }
@@ -457,9 +457,30 @@ public class VttgFeatMechanicsMapper {
                     classList.getMaxLevel(), flag(classList.getMaxLevelFromSlots()),
                     classList.getRequiredLevel(),
                     VttgDictionaries.ability(classList.getSpellcastingAbility()),
+                    abilityOptions(classList.getSpellcastingAbilityOptions()),
                     classList.getAlwaysPrepared()));
         }
         return emptyToNull(result);
+    }
+
+    /**
+     * Характеристики группы на выбор игрока — ключами того же словаря, что и одиночная.
+     *
+     * <p>Выбор — это два варианта и больше: пустой список и список из одного значения
+     * (после отсева пропусков и повторов) дают {@code null}, и поле не выгружается. Одна
+     * характеристика лежит в {@code spellcastingAbility} группы, и спрашивать игрока тут
+     * не о чем. Порядок редактора сохраняется — в нём лист покажет варианты.</p>
+     */
+    private List<String> abilityOptions(List<Ability> options) {
+        if (CollectionUtils.isEmpty(options)) {
+            return null;
+        }
+        List<String> keys = options.stream()
+                .filter(Objects::nonNull)
+                .map(VttgDictionaries::ability)
+                .distinct()
+                .toList();
+        return keys.size() < 2 ? null : keys;
     }
 
     /**
