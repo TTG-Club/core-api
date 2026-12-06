@@ -57,7 +57,10 @@ public class ActiveEffect extends UnknownFieldsHolder {
     /**
      * Условие броска: эффект не входит в числа листа и работает только в бросках,
      * где условие выполнено. Строка словаря модификаторов —
-     * {@code target.allyAdjacent} у «Тактики стаи».
+     * {@code target.allyAdjacent} у «Тактики стаи», {@code target.grappledBySelf} у
+     * «Борца»; условие о листе ({@code self.armor === "none" && self.armor === "noShield"}
+     * у «Боевых искусств») гасит эффект целиком, вместе с флагами. Хранится символ в
+     * символ.
      */
     private String rollCondition;
     /** Вариант: из эффектов одной группы ложится один («Глухота/слепота»). */
@@ -89,6 +92,16 @@ public class ActiveEffect extends UnknownFieldsHolder {
      * Хранятся как есть, без разбора: модель срабатывания развивается на стороне
      * системы (события следующих фаз уже зарезервированы), и бэкенд её не
      * проверяет и не обрезает.
+     * <p>
+     * Поэтому новые значения и вложенные поля системы доходят до VTTG без правок
+     * бэкенда: роль и получатель ({@code role: attacker}, {@code recipient: choice} с
+     * {@code choice.radius}/{@code choice.condition}), лимит, цена хода и оплата
+     * ({@code cost: bonus}, {@code pay: [{kind: counter, counter: focus}]},
+     * {@code pay: [{kind: spellSlot}]} с {@code @paid.slotLevel} в формуле),
+     * {@code ask}, спасбросок с {@code altAbilities} и {@code dcFormula}, действия
+     * {@code applyCondition} со сроком и {@code on}, {@code damage}, {@code move}
+     * ({@code kind: push}) — приёмы безоружного удара монаха, «Борца», «Драчуна в
+     * таверне», стиля «Безоружный бой» и кары паладина.
      */
     private List<JsonNode> triggers;
     /** Действие «вырваться» — кнопка на листе («Опутывание»: проверка Атлетики). */
@@ -101,7 +114,13 @@ public class ActiveEffect extends UnknownFieldsHolder {
      */
     private Integer stageIndex;
 
-    /** Длительность эффекта. */
+    /**
+     * Длительность эффекта.
+     * <p>
+     * Признак эффекта {@code turnCurrent: true} («до конца текущего хода» — запас
+     * «Шквала ударов») модель не объявляет: он лежит рядом с {@code duration} на
+     * уровне эффекта и хранится как незнакомый ключ ({@link UnknownFieldsHolder}).
+     */
     @Getter
     @Setter
     @NoArgsConstructor
@@ -206,6 +225,12 @@ public class ActiveEffect extends UnknownFieldsHolder {
      * Применение или включение эффекта: {@code use} — копия ложится, когда
      * источник применяют (зелье, боеприпас, кнопка «Применить»); {@code toggle} —
      * эффект лежит выключенным и включается переключателем («Ярость»).
+     * <p>
+     * Объявлены только поля, которые читает бэкенд или мастерская по имени.
+     * Остальные поля системы — цена хода {@code cost} ({@code bonus} у «Шквала
+     * ударов»), имя включения {@code exclusive}, область {@code area},
+     * {@code concentration} — хранятся и выгружаются как незнакомые ключи
+     * ({@link UnknownFieldsHolder}); в JSON они идут после объявленных.
      */
     @Getter
     @Setter

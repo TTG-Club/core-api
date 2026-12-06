@@ -324,6 +324,258 @@ class VttgJsonContractTest {
     }
 
     /**
+     * Безоружный удар, этапы 5–6, строки изменений: «Боевые искусства» с условием
+     * эффекта о листе ({@code rollCondition}), оружие монаха (категория, дальность,
+     * свойство в условии), стиль «Безоружный бой» (две кости {@code upgrade},
+     * {@code self.weapon}), «Драчун в таверне» ({@code damageDice.reroll}), «Борец»
+     * ({@code target.grappledBySelf} + флаг) и бонус удара из запаса
+     * ({@code attack.flurry}). Новых полей нет — только значения в строках.
+     */
+    @Test
+    void activeEffectKeepsUnarmedStage56Changes() throws Exception {
+        String json = """
+                [
+                  {
+                    "id": "monk-martial-arts",
+                    "name": "Боевые искусства",
+                    "origin": "feature",
+                    "effectTarget": "self",
+                    "duration": { "type": "permanent" },
+                    "rollCondition": "self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                    "changes": [
+                      { "key": "weapon.damageDice", "mode": "upgrade",
+                        "value": "1к(6 + 2 * steps(@classLevel, 5, 11, 17))",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"" },
+                      { "key": "weapon.attackAbility", "mode": "override",
+                        "value": "strength, dexterity",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"" }
+                    ],
+                    "flags": ["unarmed.bonusAction"]
+                  },
+                  {
+                    "id": "monk-monk-weapons",
+                    "name": "Боевые искусства: оружие монаха",
+                    "origin": "feature",
+                    "changes": [
+                      { "key": "weapon.damageDice", "mode": "upgrade",
+                        "value": "1к(6 + 2 * steps(@classLevel, 5, 11, 17))",
+                        "condition": "weapon.category === \\"simple\\" && weapon.rangeType === \\"melee\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"" },
+                      { "key": "weapon.attackAbility", "mode": "override",
+                        "value": "strength, dexterity",
+                        "condition": "weapon.category === \\"martial\\" && weapon.rangeType === \\"melee\\" && weapon.property === \\"light\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"" }
+                    ]
+                  },
+                  {
+                    "id": "unarmed-fighting-phb",
+                    "name": "Сражение голыми руками",
+                    "origin": "feature",
+                    "changes": [
+                      { "key": "weapon.damageDice", "mode": "upgrade", "value": "1к6",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\"" },
+                      { "key": "weapon.damageDice", "mode": "upgrade", "value": "1к8",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\" && self.weapon === \\"none\\" && self.armor === \\"noShield\\"" }
+                    ]
+                  },
+                  {
+                    "id": "tavern-brawler-reroll",
+                    "name": "Драчун в таверне: переброс",
+                    "origin": "feature",
+                    "changes": [
+                      { "key": "damageDice.reroll", "mode": "add", "value": "1",
+                        "condition": "attack.unarmed === true" }
+                    ]
+                  },
+                  {
+                    "id": "grappler-advantage",
+                    "name": "Борец: преимущество",
+                    "origin": "feature",
+                    "rollCondition": "target.grappledBySelf",
+                    "flags": ["attack.advantage"]
+                  },
+                  {
+                    "id": "flurry-bonus",
+                    "name": "Удар из запаса",
+                    "changes": [
+                      { "key": "damage.melee", "mode": "add", "value": "2",
+                        "condition": "attack.flurry === true" }
+                    ]
+                  }
+                ]
+                """;
+
+        ActiveEffect[] effects = mapper.readValue(json, ActiveEffect[].class);
+
+        assertEquals("self.armor === \"none\" && self.armor === \"noShield\"",
+                effects[0].getRollCondition());
+        assertEquals("upgrade", effects[2].getChanges().get(1).getMode());
+        assertEquals("damageDice.reroll", effects[3].getChanges().getFirst().getKey());
+        assertEquals("target.grappledBySelf", effects[4].getRollCondition());
+        assertEquals(List.of("attack.advantage"), effects[4].getFlags());
+        assertEquals("attack.flurry === true", effects[5].getChanges().getFirst().getCondition());
+        for (ActiveEffect effect : effects) {
+            assertTrue(effect.unknownFields().isEmpty(), "все поля объявлены: " + effect.getId());
+        }
+
+        assertEquals(mapper.readTree(json), mapper.readTree(mapper.writeValueAsString(effects)));
+    }
+
+    /**
+     * «Шквал ударов»: кнопка умения ({@code activation: use}, цена хода {@code bonus},
+     * счётчик {@code focus}) кладёт запас до конца текущего хода — срок {@code turn} с
+     * якорем и моментом, признак {@code turnCurrent} и строка
+     * {@code unarmed.freeStrikes}. {@code cost} и {@code turnCurrent} модель не
+     * объявляет — они обязаны пройти как незнакомые ключи, без потерь.
+     */
+    @Test
+    void activeEffectKeepsFlurryOfBlowsActivationAndCurrentTurn() throws Exception {
+        String json = """
+                {
+                  "id": "monk-flurry-of-blows",
+                  "name": "Шквал ударов",
+                  "origin": "feature",
+                  "effectTarget": "self",
+                  "activation": { "mode": "use", "cost": "bonus", "counter": "focus" },
+                  "duration": { "type": "turn", "turnAnchor": "carrier", "turnTiming": "end" },
+                  "turnCurrent": true,
+                  "changes": [
+                    { "key": "unarmed.freeStrikes", "mode": "add", "value": "2 + steps(@classLevel, 10)" }
+                  ]
+                }
+                """;
+
+        ActiveEffect effect = mapper.readValue(json, ActiveEffect.class);
+
+        assertEquals("use", effect.getActivation().getMode());
+        assertEquals("focus", effect.getActivation().getCounter());
+        assertNull(effect.getActivation().getAmount());
+        assertEquals("bonus", effect.getActivation().unknownFields().get("cost").asText());
+        assertEquals("turn", effect.getDuration().getType());
+        assertEquals("carrier", effect.getDuration().getTurnAnchor());
+        assertEquals("end", effect.getDuration().getTurnTiming());
+        assertTrue(effect.unknownFields().get("turnCurrent").asBoolean());
+        assertEquals("unarmed.freeStrikes", effect.getChanges().getFirst().getKey());
+
+        String serialized = mapper.writeValueAsString(effect);
+
+        assertEquals(mapper.readTree(json), mapper.readTree(serialized));
+        assertTrue(serialized.contains("\"activation\":{\"mode\":\"use\",\"counter\":\"focus\",\"cost\":\"bonus\"}"));
+        assertTrue(serialized.contains("\"turnCurrent\":true"));
+    }
+
+    /**
+     * Срабатывания приёмов безоружного удара и кары паладина: роль, получатель
+     * (в том числе «по выбору» с радиусом и условием кандидата), условие, лимит,
+     * спрос разрешения, цена хода, оплата счётчиком и ячейкой, спасбросок с
+     * {@code altAbilities} и {@code dcFormula}, действия {@code applyCondition} со
+     * сроком, {@code damage} формулой с типом и {@code move push}. Бэкенд их не
+     * разбирает — элемент возвращается байт в байт.
+     */
+    @Test
+    void activeEffectKeepsUnarmedStage56Triggers() throws Exception {
+        String json = """
+                {
+                  "id": "unarmed-triggers",
+                  "name": "Срабатывания безоружного удара",
+                  "triggers": [
+                    {
+                      "id": "trigger_stunning_strike",
+                      "event": "attackRoll",
+                      "role": "attacker",
+                      "recipient": "other",
+                      "condition": "attack.landed === true && attack.kind === \\"melee\\"",
+                      "limit": { "max": 1, "per": "turn" },
+                      "pay": [{ "kind": "counter", "counter": "focus" }],
+                      "save": { "ability": "constitution", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                      "actions": [
+                        { "type": "applyCondition", "conditionKey": "stunned",
+                          "duration": { "type": "turn", "value": 1 }, "on": "failed" }
+                      ]
+                    },
+                    {
+                      "id": "trigger_hand_of_harm",
+                      "event": "attackRoll",
+                      "role": "attacker",
+                      "recipient": "other",
+                      "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                      "limit": { "max": 1, "per": "turn" },
+                      "pay": [{ "kind": "counter", "counter": "focus" }],
+                      "actions": [
+                        { "type": "damage",
+                          "parts": [{ "formula": "1к(6 + 2 * steps(@classLevel, 5, 11, 17)) + @mod.wis", "type": "necrotic" }] }
+                      ]
+                    },
+                    {
+                      "id": "trigger_topple",
+                      "event": "attackRoll",
+                      "role": "attacker",
+                      "recipient": "other",
+                      "condition": "attack.landed === true && attack.flurry === true",
+                      "save": { "ability": "dexterity", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                      "actions": [{ "type": "applyCondition", "conditionKey": "prone", "on": "failed" }]
+                    },
+                    {
+                      "id": "trigger_punch_and_grab",
+                      "event": "attackRoll",
+                      "role": "attacker",
+                      "recipient": "other",
+                      "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                      "limit": { "max": 1, "per": "turn" },
+                      "ask": true,
+                      "save": { "ability": "strength", "altAbilities": ["dexterity"], "dc": 0,
+                                "dcFormula": "8 + @prof + @mod.str" },
+                      "actions": [{ "type": "applyCondition", "conditionKey": "grappled", "on": "failed" }]
+                    },
+                    {
+                      "id": "trigger_tavern_push",
+                      "event": "attackRoll",
+                      "role": "attacker",
+                      "recipient": "other",
+                      "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                      "limit": { "max": 1, "per": "turn" },
+                      "ask": true,
+                      "actions": [{ "type": "move", "kind": "push", "distance": 5 }]
+                    },
+                    {
+                      "id": "trigger_unarmed_fighting_grapple",
+                      "event": "turnStart",
+                      "recipient": "choice",
+                      "choice": { "radius": 5, "condition": "target.grappledBySelf", "optional": true },
+                      "actions": [{ "type": "damage", "parts": [{ "formula": "1к4", "type": "bludgeoning" }] }]
+                    },
+                    {
+                      "id": "trigger_smite",
+                      "event": "attackRoll",
+                      "role": "attacker",
+                      "recipient": "other",
+                      "cost": "bonus",
+                      "condition": "attack.landed === true && attack.kind === \\"melee\\"",
+                      "pay": [{ "kind": "spellSlot" }],
+                      "actions": [
+                        { "type": "damage", "parts": [{ "formula": "(1 + @paid.slotLevel)к8", "type": "radiant" }] }
+                      ]
+                    }
+                  ]
+                }
+                """;
+
+        ActiveEffect effect = mapper.readValue(json, ActiveEffect.class);
+
+        assertEquals(7, effect.getTriggers().size());
+        assertEquals("dexterity",
+                effect.getTriggers().get(3).get("save").get("altAbilities").get(0).asText());
+        assertEquals("push", effect.getTriggers().get(4).get("actions").get(0).get("kind").asText());
+        assertEquals("choice", effect.getTriggers().get(5).get("recipient").asText());
+        assertEquals("spellSlot", effect.getTriggers().get(6).get("pay").get(0).get("kind").asText());
+
+        String serialized = mapper.writeValueAsString(effect);
+        String authoredTriggers = mapper.writeValueAsString(mapper.readTree(json).get("triggers"));
+
+        // Байт-в-байт с присланным: порядок ключей, типы значений, экранирование.
+        assertTrue(serialized.contains("\"triggers\":" + authoredTriggers));
+        assertTrue(serialized.contains("\"formula\":\"(1 + @paid.slotLevel)к8\""));
+    }
+
+    /**
      * Спасбросок урона каждый ход: {@code dc = 0} — это «Сл наложившего», а не
      * «не задано», поэтому ноль обязан пережить круг, а не выпасть как пустое.
      */

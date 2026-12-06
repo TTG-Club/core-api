@@ -193,6 +193,110 @@ class VttgFeatMapperTest {
         assertEquals(objectMapper.readTree(unarmedDice), effects.get(1));
     }
 
+    /**
+     * Безоружный удар, этапы 5–6: черты «Драчун в таверне» (переброс единиц и толчок
+     * срабатыванием {@code move push}), «Борец» (условие эффекта
+     * {@code target.grappledBySelf} с флагом и «Удар и захват» со спросом и
+     * спасброском {@code altAbilities}) и стиль «Сражение голыми руками» (кости
+     * {@code upgrade} и урон в начале хода по выбранному схваченному) уезжают в
+     * компендиум без единого отличия.
+     */
+    @Test
+    void exportsUnarmedStage56FeatEffectsAsIs() throws Exception {
+        String tavernBrawler = """
+                [
+                  {
+                    "id": "tavern-brawler-reroll",
+                    "name": "Драчун в таверне: переброс",
+                    "origin": "feature",
+                    "changes": [
+                      { "key": "damageDice.reroll", "mode": "add", "value": "1",
+                        "condition": "attack.unarmed === true" }
+                    ]
+                  },
+                  {
+                    "id": "tavern-brawler-push",
+                    "name": "Драчун в таверне: оттолкнуть",
+                    "origin": "feature",
+                    "triggers": [
+                      {
+                        "id": "trigger_tavern_push",
+                        "event": "attackRoll",
+                        "role": "attacker",
+                        "recipient": "other",
+                        "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                        "limit": { "max": 1, "per": "turn" },
+                        "ask": true,
+                        "actions": [{ "type": "move", "kind": "push", "distance": 5 }]
+                      }
+                    ]
+                  }
+                ]""";
+        String grappler = """
+                [
+                  {
+                    "id": "grappler-advantage",
+                    "name": "Борец: преимущество",
+                    "origin": "feature",
+                    "rollCondition": "target.grappledBySelf",
+                    "flags": ["attack.advantage"]
+                  },
+                  {
+                    "id": "grappler-punch-and-grab",
+                    "name": "Борец: удар и захват",
+                    "origin": "feature",
+                    "triggers": [
+                      {
+                        "id": "trigger_punch_and_grab",
+                        "event": "attackRoll",
+                        "role": "attacker",
+                        "recipient": "other",
+                        "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                        "limit": { "max": 1, "per": "turn" },
+                        "ask": true,
+                        "save": { "ability": "strength", "altAbilities": ["dexterity"], "dc": 0,
+                                  "dcFormula": "8 + @prof + @mod.str" },
+                        "actions": [{ "type": "applyCondition", "conditionKey": "grappled", "on": "failed" }]
+                      }
+                    ]
+                  }
+                ]""";
+        String unarmedFighting = """
+                [
+                  {
+                    "id": "unarmed-fighting-phb",
+                    "name": "Сражение голыми руками",
+                    "origin": "feature",
+                    "changes": [
+                      { "key": "weapon.damageDice", "mode": "upgrade", "value": "1к6",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\"" },
+                      { "key": "weapon.damageDice", "mode": "upgrade", "value": "1к8",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\" && self.weapon === \\"none\\" && self.armor === \\"noShield\\"" }
+                    ],
+                    "triggers": [
+                      {
+                        "id": "trigger_unarmed_fighting_grapple",
+                        "event": "turnStart",
+                        "recipient": "choice",
+                        "choice": { "radius": 5, "condition": "target.grappledBySelf", "optional": true },
+                        "actions": [{ "type": "damage", "parts": [{ "formula": "1к4", "type": "bludgeoning" }] }]
+                      }
+                    ]
+                  }
+                ]""";
+
+        assertExportedAsIs(baseFeat("tavern-brawler-phb", "Драчун в таверне", "Tavern Brawler"), tavernBrawler);
+        assertExportedAsIs(baseFeat("grappler-phb", "Борец", "Grappler"), grappler);
+        assertExportedAsIs(baseFeat("unarmed-fighting-phb", "Сражение голыми руками", "Unarmed Fighting"),
+                unarmedFighting);
+    }
+
+    private void assertExportedAsIs(Feat feat, String authoredEffects) throws Exception {
+        feat.setActiveEffects(java.util.List.of(objectMapper.readValue(authoredEffects, ActiveEffect[].class)));
+
+        assertEquals(objectMapper.readTree(authoredEffects), json(feat).get("activeEffects"));
+    }
+
     /** Без эффектов поля в записи нет вовсе: пустой список равнозначен его отсутствию. */
     @Test
     void omitsActiveEffectsWhenEmpty() {
