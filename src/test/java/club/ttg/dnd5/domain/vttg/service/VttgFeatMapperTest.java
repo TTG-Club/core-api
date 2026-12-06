@@ -154,6 +154,45 @@ class VttgFeatMapperTest {
         assertEquals("hitPoints.max", effects.get(0).get("changes").get(0).get("key").asText());
     }
 
+    /**
+     * «Драчун в таверне»: кость безоружного удара «не меньше к4» ({@code upgrade}) —
+     * дополнительный эффект рядом с уже лежащим; выгружаются оба, новый без изменений.
+     */
+    @Test
+    void exportsTavernBrawlerUnarmedDiceAlongsideExistingEffect() throws Exception {
+        String existing = """
+                {"id": "effect-tavern-brawler-phb-push", "name": "Драчун в таверне: оттолкнуть",
+                 "changes": [], "flags": []}""";
+        String unarmedDice = """
+                {
+                  "id": "effect-tavern-brawler-phb-dice",
+                  "name": "Драчун в таверне: кость к4",
+                  "description": "Кость безоружного удара не меньше к4.",
+                  "disabled": false,
+                  "origin": "feature",
+                  "transfer": false,
+                  "duration": { "type": "permanent" },
+                  "effectTarget": "self",
+                  "changes": [
+                    { "key": "weapon.damageDice", "mode": "upgrade",
+                      "value": "1к4",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\"",
+                      "priority": 20 }
+                  ],
+                  "flags": []
+                }""";
+        Feat feat = baseFeat("tavern-brawler-phb", "Драчун в таверне", "Tavern Brawler");
+        feat.setActiveEffects(java.util.List.of(
+                objectMapper.readValue(existing, ActiveEffect.class),
+                objectMapper.readValue(unarmedDice, ActiveEffect.class)));
+
+        JsonNode effects = json(feat).get("activeEffects");
+
+        assertEquals(2, effects.size());
+        assertEquals("effect-tavern-brawler-phb-push", effects.get(0).get("id").asText());
+        assertEquals(objectMapper.readTree(unarmedDice), effects.get(1));
+    }
+
     /** Без эффектов поля в записи нет вовсе: пустой список равнозначен его отсутствию. */
     @Test
     void omitsActiveEffectsWhenEmpty() {

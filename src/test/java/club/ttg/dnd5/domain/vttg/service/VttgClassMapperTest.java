@@ -506,6 +506,69 @@ class VttgClassMapperTest {
     }
 
     /**
+     * Монах: «Боевые искусства» (кость {@code upgrade}, характеристика списком,
+     * составное условие, флаг {@code unarmed.bonusAction}) и «Усиленные удары»
+     * (тип урона {@code "force, weapon"}) уезжают в выгрузку без единого отличия.
+     */
+    @Test
+    void exportsUnarmedStrikeEffectsAsIs() throws Exception {
+        String martialArtsEffects = """
+                [{
+                  "id": "monk-martial-arts",
+                  "name": "Боевые искусства",
+                  "description": "Безоружный удар: кость к6 → к12 по уровню монаха, лучшая из Силы и Ловкости — без доспеха и без щита. Безоружный удар бонусным действием в свой ход.",
+                  "disabled": false,
+                  "origin": "feature",
+                  "transfer": false,
+                  "duration": { "type": "permanent" },
+                  "effectTarget": "self",
+                  "changes": [
+                    { "key": "weapon.damageDice", "mode": "upgrade",
+                      "value": "1к(6 + 2 * steps(@classLevel, 5, 11, 17))",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                      "priority": 20 },
+                    { "key": "weapon.attackAbility", "mode": "override",
+                      "value": "strength, dexterity",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                      "priority": 20 }
+                  ],
+                  "flags": ["unarmed.bonusAction"]
+                }]""";
+        String empoweredStrikesEffects = """
+                [{
+                  "id": "monk-empowered-strikes",
+                  "name": "Усиленные удары",
+                  "description": "Безоружный удар наносит силовой урон или урон своего типа — на выбор.",
+                  "disabled": false,
+                  "origin": "feature",
+                  "transfer": false,
+                  "duration": { "type": "permanent" },
+                  "effectTarget": "self",
+                  "changes": [
+                    { "key": "weapon.damageType", "mode": "override",
+                      "value": "force, weapon",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\"",
+                      "priority": 20 }
+                  ],
+                  "flags": []
+                }]""";
+
+        CharacterClass monk = baseClass("monk", "Монах", "Monk");
+        ClassFeature martialArts = feature("martial-arts", 1, "Боевые искусства", "Безоружный удар.");
+        martialArts.setActiveEffects(List.of(objectMapper.readValue(martialArtsEffects, ActiveEffect[].class)));
+        ClassFeature empoweredStrikes = feature("empowered-strikes", 6, "Усиленные удары", "Силовой урон.");
+        empoweredStrikes.setActiveEffects(
+                List.of(objectMapper.readValue(empoweredStrikesEffects, ActiveEffect[].class)));
+        monk.setFeatures(List.of(martialArts, empoweredStrikes));
+
+        JsonNode features = json(monk).get("features");
+        assertEquals(objectMapper.readTree(martialArtsEffects),
+                featureByKey(features, "martial-arts").get("activeEffects"));
+        assertEquals(objectMapper.readTree(empoweredStrikesEffects),
+                featureByKey(features, "empowered-strikes").get("activeEffects"));
+    }
+
+    /**
      * «Ярость»: действие срабатывания {@code refreshDuration} («продлить срок», с
      * необязательным {@code on}) лежит сырым JSON внутри {@code triggers} и уезжает в
      * выгрузку как есть — бэкенд типы действий не сверяет.

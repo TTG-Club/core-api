@@ -122,7 +122,24 @@ public class ActiveEffect extends UnknownFieldsHolder {
         private String turnTiming;
     }
 
-    /** Числовой модификатор (change). */
+    /**
+     * Числовой модификатор (change).
+     * <p>
+     * Все поля — строки словаря VTTG, бэкенд их не разбирает, не нормализует и
+     * режим по умолчанию не подставляет. У строк замен оружия {@code weapon.*}
+     * режим смысловой: {@code override} — замена, {@code upgrade} у
+     * {@code weapon.damageDice} — «не меньше»: берётся большая кость по среднему
+     * урону из своей кости оружия и всех строк {@code upgrade} (безоружный удар
+     * монаха и «Драчуна в таверне»), поэтому один режим нельзя приводить к другому.
+     * <p>
+     * {@code value} у {@code weapon.attackAbility} и {@code weapon.damageType}
+     * бывает списком через запятую с пробелом: {@code "strength, dexterity"} —
+     * лучшая из перечисленных и своей характеристики оружия, {@code "force, weapon"}
+     * — тип урона на выбор бьющего ({@code weapon} — свой тип оружия). Одно слово —
+     * прежняя замена. {@code condition} хранится символ в символ, в том числе
+     * составное условие через {@code &&}
+     * ({@code weapon.baseType === "unarmed-strike" && self.armor === "none"}).
+     */
     @Getter
     @Setter
     @NoArgsConstructor

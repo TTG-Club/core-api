@@ -265,6 +265,65 @@ class VttgJsonContractTest {
     }
 
     /**
+     * Безоружный удар («Боевые искусства», «Усиленные удары»): режим {@code upgrade}
+     * у кости смысловой, значения-списки через запятую с пробелом, составное
+     * условие через {@code &&} и флаг {@code unarmed.bonusAction} — всё обязано
+     * вернуться символ в символ: бэкенд не нормализует строки и режим не подставляет.
+     */
+    @Test
+    void activeEffectKeepsUnarmedStrikeOverrides() throws Exception {
+        String json = """
+                {
+                  "id": "monk-martial-arts",
+                  "name": "Боевые искусства",
+                  "description": "Безоружный удар: кость к6 → к12 по уровню монаха, лучшая из Силы и Ловкости — без доспеха и без щита. Безоружный удар бонусным действием в свой ход.",
+                  "disabled": false,
+                  "origin": "feature",
+                  "transfer": false,
+                  "duration": { "type": "permanent" },
+                  "effectTarget": "self",
+                  "changes": [
+                    { "key": "weapon.damageDice", "mode": "upgrade",
+                      "value": "1к(6 + 2 * steps(@classLevel, 5, 11, 17))",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                      "priority": 20 },
+                    { "key": "weapon.attackAbility", "mode": "override",
+                      "value": "strength, dexterity",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                      "priority": 20 },
+                    { "key": "weapon.damageType", "mode": "override",
+                      "value": "force, weapon",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\"",
+                      "priority": 20 },
+                    { "key": "attack.melee", "mode": "add",
+                      "value": "1",
+                      "condition": "attack.unarmed === true",
+                      "priority": 20 }
+                  ],
+                  "flags": ["unarmed.bonusAction"]
+                }
+                """;
+
+        ActiveEffect effect = mapper.readValue(json, ActiveEffect.class);
+        List<ActiveEffect.Change> changes = effect.getChanges();
+
+        assertEquals("upgrade", changes.get(0).getMode());
+        assertEquals("1к(6 + 2 * steps(@classLevel, 5, 11, 17))", changes.get(0).getValue());
+        assertEquals("weapon.baseType === \"unarmed-strike\" && self.armor === \"none\""
+                + " && self.armor === \"noShield\"", changes.get(0).getCondition());
+        assertEquals("override", changes.get(1).getMode());
+        assertEquals("strength, dexterity", changes.get(1).getValue());
+        assertEquals("force, weapon", changes.get(2).getValue());
+        assertEquals("weapon.baseType === \"unarmed-strike\"", changes.get(2).getCondition());
+        assertEquals("attack.unarmed === true", changes.get(3).getCondition());
+        assertEquals(List.of("unarmed.bonusAction"), effect.getFlags());
+
+        String serialized = mapper.writeValueAsString(effect);
+
+        assertEquals(mapper.readTree(json), mapper.readTree(serialized));
+    }
+
+    /**
      * Спасбросок урона каждый ход: {@code dc = 0} — это «Сл наложившего», а не
      * «не задано», поэтому ноль обязан пережить круг, а не выпасть как пустое.
      */
