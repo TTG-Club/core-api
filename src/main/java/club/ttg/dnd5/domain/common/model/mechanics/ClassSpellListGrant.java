@@ -83,6 +83,17 @@ public class ClassSpellListGrant {
     private Ability spellcastingAbility;
 
     /**
+     * Характеристики, из которых игрок выбирает одну при взятии записи: «Интеллект,
+     * Мудрость или Харизма (на ваш выбор)». Пишется, только когда вариантов два и
+     * больше: одна характеристика лежит в {@link #spellcastingAbility}, и выбирать там
+     * нечего. При заданном выборе {@link #spellcastingAbility} пустое — иначе
+     * потребитель, не знающий о выборе, посчитал бы заклинания от первого варианта.
+     */
+    @Schema(description = "Характеристики на выбор игрока для заклинаний группы",
+            examples = {"[\"INTELLIGENCE\", \"WISDOM\", \"CHARISMA\"]"})
+    private List<Ability> spellcastingAbilityOptions;
+
+    /**
      * ЭТИ заклинания не нужно готовить. {@code null} — группа отметку не задаёт, и её
      * берут у записи ({@link SpellGrant#getAlwaysPrepared()}).
      *

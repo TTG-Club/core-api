@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.common.service;
 
+import club.ttg.dnd5.domain.common.dictionary.Ability;
 import club.ttg.dnd5.domain.common.model.EntityRef;
 import club.ttg.dnd5.domain.common.model.mechanics.ClassSpellListGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
@@ -123,7 +124,8 @@ public class GrantedSpellResolver {
             var spell = spellsByUrl.get(ref.getUrl());
             if (spell != null) {
                 put(byUrl, new GrantedSpellResponse(spell, ref.getRequiredLevel(),
-                        slotLimit(ref.getLimitedBySlots()), ref.getSpellcastingAbility(), ref.getAlwaysPrepared()));
+                        slotLimit(ref.getLimitedBySlots()), ref.getSpellcastingAbility(), options(ref.getSpellcastingAbilityOptions()),
+                        ref.getAlwaysPrepared()));
             }
         }
 
@@ -136,7 +138,8 @@ public class GrantedSpellResolver {
                 for (SpellShortResponse spell : spellsByClassUrl.getOrDefault(classUrl, List.of())) {
                     if (matchesLevel(classList, spell)) {
                         put(byUrl, new GrantedSpellResponse(spell, classList.getRequiredLevel(), limitedBySlots,
-                                classList.getSpellcastingAbility(), classList.getAlwaysPrepared()));
+                                classList.getSpellcastingAbility(),
+                                options(classList.getSpellcastingAbilityOptions()), classList.getAlwaysPrepared()));
                     }
                 }
             }
@@ -260,6 +263,14 @@ public class GrantedSpellResolver {
                 && isLimited(existing) && !isLimited(granted))) {
             byUrl.put(url, granted);
         }
+    }
+
+    /**
+     * Характеристики на выбор для ответа: выбор есть, только когда вариантов два и больше,
+     * поэтому пустой и одиночный список опускаются.
+     */
+    private static List<Ability> options(final List<Ability> options) {
+        return options == null || options.size() < 2 ? null : List.copyOf(options);
     }
 
     /** Отметка «по ячейкам» для ответа: только {@code true}, снятая опускается. */
