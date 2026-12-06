@@ -832,6 +832,109 @@ class VttgFeatMechanicsMapperTest {
         assertFalse(json(feat).has("featData"));
     }
 
+    /**
+     * Характеристика группы на выбор игрока («Интеллект, Мудрость или Харизма») уезжает
+     * массивом ключей в порядке редактора; одиночной характеристики у группы при этом нет.
+     */
+    @Test
+    void mapsSpellcastingAbilityOptionsOfGrantedSpell() {
+        GrantedSpellRef choice = new GrantedSpellRef("misty-step-phb", "Туманный шаг", null);
+        choice.setSpellcastingAbilityOptions(
+                List.of(Ability.INTELLIGENCE, Ability.WISDOM, Ability.CHARISMA));
+
+        JsonNode granted = grantedSpell(choice);
+
+        assertEquals("[\"intelligence\",\"wisdom\",\"charisma\"]",
+                granted.get("spellcastingAbilityOptions").toString());
+        assertFalse(granted.has("spellcastingAbility"));
+    }
+
+    /**
+     * Выбор — это два варианта и больше: один вариант, пустой список и список, где после
+     * отсева пропусков и повторов остался один, поля не дают. Одиночная характеристика
+     * по-прежнему едет в {@code spellcastingAbility}.
+     */
+    @Test
+    void omitsSpellcastingAbilityOptionsOfGrantedSpellWithoutChoice() {
+        GrantedSpellRef single = new GrantedSpellRef("misty-step-phb", "Туманный шаг", null);
+        single.setSpellcastingAbility(Ability.WISDOM);
+        single.setSpellcastingAbilityOptions(List.of(Ability.WISDOM));
+        GrantedSpellRef empty = new GrantedSpellRef("misty-step-phb", "Туманный шаг", null);
+        empty.setSpellcastingAbilityOptions(List.of());
+        GrantedSpellRef repeated = new GrantedSpellRef("misty-step-phb", "Туманный шаг", null);
+        repeated.setSpellcastingAbilityOptions(Arrays.asList(Ability.WISDOM, null, Ability.WISDOM));
+
+        JsonNode granted = grantedSpell(single);
+        assertFalse(granted.has("spellcastingAbilityOptions"));
+        assertEquals("wisdom", granted.get("spellcastingAbility").asText());
+        assertFalse(grantedSpell(empty).has("spellcastingAbilityOptions"));
+        assertFalse(grantedSpell(new GrantedSpellRef("misty-step-phb", "Туманный шаг", null))
+                .has("spellcastingAbilityOptions"));
+        assertFalse(grantedSpell(repeated).has("spellcastingAbilityOptions"));
+    }
+
+    /** Пропуски и повторы отбрасываются, оставшиеся два варианта — уже выбор. */
+    @Test
+    void dropsNullsAndDuplicatesFromSpellcastingAbilityOptions() {
+        GrantedSpellRef choice = new GrantedSpellRef("misty-step-phb", "Туманный шаг", null);
+        choice.setSpellcastingAbilityOptions(
+                Arrays.asList(Ability.WISDOM, null, Ability.CHARISMA, Ability.WISDOM));
+
+        assertEquals("[\"wisdom\",\"charisma\"]",
+                grantedSpell(choice).get("spellcastingAbilityOptions").toString());
+    }
+
+    /** У списка класса выбор характеристики едет так же, как у перечисленных заклинаний. */
+    @Test
+    void mapsSpellcastingAbilityOptionsOfGrantedClassSpells() {
+        ClassSpellListGrant choice = classList(null, null, 1, null, "druid-phb");
+        choice.setSpellcastingAbilityOptions(
+                List.of(Ability.INTELLIGENCE, Ability.WISDOM, Ability.CHARISMA));
+
+        JsonNode granted = grantedClassSpells(choice);
+
+        assertEquals("[\"intelligence\",\"wisdom\",\"charisma\"]",
+                granted.get("spellcastingAbilityOptions").toString());
+        assertFalse(granted.has("spellcastingAbility"));
+    }
+
+    /** Один вариант или пустой список у списка класса поля не дают. */
+    @Test
+    void omitsSpellcastingAbilityOptionsOfGrantedClassSpellsWithoutChoice() {
+        ClassSpellListGrant single = classList(null, null, 1, null, "druid-phb");
+        single.setSpellcastingAbility(Ability.WISDOM);
+        single.setSpellcastingAbilityOptions(List.of(Ability.WISDOM));
+        ClassSpellListGrant empty = classList(null, null, 1, null, "druid-phb");
+        empty.setSpellcastingAbilityOptions(List.of());
+
+        JsonNode granted = grantedClassSpells(single);
+        assertFalse(granted.has("spellcastingAbilityOptions"));
+        assertEquals("wisdom", granted.get("spellcastingAbility").asText());
+        assertFalse(grantedClassSpells(empty).has("spellcastingAbilityOptions"));
+        assertFalse(grantedClassSpells(classList(null, null, 1, null, "druid-phb"))
+                .has("spellcastingAbilityOptions"));
+    }
+
+    private JsonNode grantedSpell(GrantedSpellRef ref) {
+        Feat feat = baseFeat();
+        FeatMechanics mechanics = new FeatMechanics();
+        SpellGrant spells = new SpellGrant();
+        spells.setSpells(List.of(ref));
+        mechanics.setSpells(spells);
+        feat.setMechanics(mechanics);
+        return json(feat).get("featData").get("grantedSpells").get(0);
+    }
+
+    private JsonNode grantedClassSpells(ClassSpellListGrant classList) {
+        Feat feat = baseFeat();
+        FeatMechanics mechanics = new FeatMechanics();
+        SpellGrant spells = new SpellGrant();
+        spells.setClassLists(List.of(classList));
+        mechanics.setSpells(spells);
+        feat.setMechanics(mechanics);
+        return json(feat).get("featData").get("grantedClassSpells").get(0);
+    }
+
     private static ClassSpellListGrant classList(Integer requiredLevel, Integer level, Integer maxLevel,
                                                  Boolean fromSlots, String... classUrls) {
         ClassSpellListGrant classList = new ClassSpellListGrant();
