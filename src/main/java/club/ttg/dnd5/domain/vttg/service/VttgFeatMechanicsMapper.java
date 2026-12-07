@@ -398,6 +398,10 @@ public class VttgFeatMechanicsMapper {
      *
      * <p>Ссылка без url пропускается: без неё потребитель заклинание не выдаст, а строка в
      * книге заклинаний появилась бы пустой. Порядок редактора сохраняется.</p>
+     *
+     * <p>Ключ ресурса для наложения без ячейки ({@code freeCastCounter}) обрезается так же,
+     * как ключ самого счётчика в {@link #counters}: иначе пробел по краям развёл бы ссылку
+     * и счётчик, и лист не нашёл бы ресурс.</p>
      */
     private List<VttgFeatData.GrantedSpell> grantedSpells(SpellGrant grant) {
         if (grant == null || CollectionUtils.isEmpty(grant.getSpells())) {
@@ -421,7 +425,8 @@ public class VttgFeatMechanicsMapper {
             }
             result.add(new VttgFeatData.GrantedSpell(name == null ? url : name, url,
                     ref.getRequiredLevel(), VttgDictionaries.ability(ref.getSpellcastingAbility()),
-                    abilityOptions(ref.getSpellcastingAbilityOptions()), ref.getAlwaysPrepared(), flag(ref.getLimitedBySlots())));
+                    abilityOptions(ref.getSpellcastingAbilityOptions()), ref.getAlwaysPrepared(), flag(ref.getLimitedBySlots()),
+                    trimmed(ref.getFreeCastCounter())));
         }
         return result;
     }
@@ -1345,6 +1350,9 @@ public class VttgFeatMechanicsMapper {
         List<String> classKeys = classKeys(source.getClasses());
         String castingTime = source.getCastingTime() == null ? null
                 : source.getCastingTime() == CastingUnit.BONUS ? VttgSpellMapper.BONUS_ACTION_UNIT
+                // Тем же значением, что у времени накладывания самого заклинания: потребитель
+                // сверяет фильтр с ним строкой, и «bonus_after_hit» не совпал бы ни с чем
+                : source.getCastingTime() == CastingUnit.BONUS_AFTER_HIT ? VttgSpellMapper.BONUS_ACTION_AFTER_HIT_UNIT
                 : source.getCastingTime().name().toLowerCase(Locale.ROOT);
         String classesFromChoiceKey = trimmed(source.getClassesFromChoiceKey());
 

@@ -270,6 +270,9 @@ public class VttgSpeciesMapper {
      *
      * <p>Уровень доступа уезжает только выше первого: без него потребитель выдал бы
      * заклинания 3-го и 5-го уровня вместе с заговором, сразу при выборе вида.</p>
+     *
+     * <p>Ключ ресурса для наложения без ячейки уезжает как есть, лишь без пробелов по
+     * краям — тем же ключом, что у счётчика умения в {@code featData.counters}.</p>
      */
     private List<VttgSpecies.GrantedSpell> grantedSpells(SpeciesFeature feature) {
         if (CollectionUtils.isEmpty(feature.getGrantedSpells())) {
@@ -298,7 +301,11 @@ public class VttgSpeciesMapper {
                 Integer requiredLevel = ref.getRequiredLevel() != null && ref.getRequiredLevel() > 1
                         ? ref.getRequiredLevel()
                         : null;
-                result.add(new VttgSpecies.GrantedSpell(name, ref.getUrl(), alwaysPrepared, requiredLevel));
+                String freeCastCounter = StringUtils.hasText(ref.getFreeCastCounter())
+                        ? ref.getFreeCastCounter().trim()
+                        : null;
+                result.add(new VttgSpecies.GrantedSpell(name, ref.getUrl(), alwaysPrepared, requiredLevel,
+                        freeCastCounter));
             }
         }
         return result.isEmpty() ? null : result;

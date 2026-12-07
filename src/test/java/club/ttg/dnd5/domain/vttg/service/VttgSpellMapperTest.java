@@ -853,6 +853,26 @@ class VttgSpellMapperTest {
         assertEquals("self", result.getRangeUnit());
     }
 
+    /**
+     * Кара паладина: «бонусное действие сразу после попадания» уезжает своим значением
+     * {@code bonus-action-after-hit}, а не обычным {@code bonus-action} — по нему VTTG
+     * предлагает наложить заклинание после попадания.
+     */
+    @Test
+    void mapsBonusActionAfterHitToOwnUnit() {
+        Spell spell = new Spell();
+        spell.setUrl("divine-smite-phb");
+        spell.setName("Божественная кара");
+        spell.setEnglish("Divine Smite");
+        spell.setLevel(1L);
+        spell.setSchool(SpellSchool.builder().school(MagicSchool.EVOCATION).build());
+        spell.setCastingTime(List.of(SpellCastingTime.of(1L, CastingUnit.BONUS_AFTER_HIT)));
+
+        var result = mapper.toVttg(spell);
+
+        assertEquals("bonus-action-after-hit", result.getCastingTimeUnit());
+    }
+
     @Test
     void projectilesTravelToExportWithSortedTiersAndKnownDistribution() {
         Spell spell = new Spell();

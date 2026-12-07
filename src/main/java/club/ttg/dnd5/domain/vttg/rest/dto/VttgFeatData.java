@@ -177,11 +177,16 @@ public class VttgFeatData {
      *                            договора; заговоры — всегда), вместе с {@code requiredLevel}
      *                            по «И»; только {@code true}, иначе поле опускается — имя то
      *                            же, что у {@link GrantedClassSpells#fromSlots()}
+     * @param freeCastCounter     ключ ресурса записи, за счёт которого заклинание
+     *                            накладывается без ячейки базовым кругом («Удар паладина» —
+     *                            «Божественная кара»); ключ тот же, что у счётчика в
+     *                            выгрузке ({@link Counter} черты, счётчики класса); пусто —
+     *                            только ячейками, и поле опускается
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record GrantedSpell(String name, String spellId, Integer requiredLevel,
                                String spellcastingAbility, List<String> spellcastingAbilityOptions,
-                               Boolean alwaysPrepared, Boolean fromSlots) {
+                               Boolean alwaysPrepared, Boolean fromSlots, String freeCastCounter) {
     }
 
     /**

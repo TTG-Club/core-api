@@ -143,15 +143,20 @@ public class VttgSpecies {
      *                       только выше первого — у «Наследия преисподней» заговор есть
      *                       сразу, а заклинания 3-го и 5-го уровня приходят позже, хотя
      *                       умение одно
+     * @param freeCastCounter ключ ресурса вида (счётчик {@code featData.counters} его
+     *                       умения), за счёт которого заклинание накладывается без ячейки;
+     *                       пусто — только ячейками, и поле опускается. Имя то же, что у
+     *                       {@code VttgFeatData.GrantedSpell.freeCastCounter}
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record GrantedSpell(String name, String spellId, Boolean alwaysPrepared, Integer requiredLevel) {
+    public record GrantedSpell(String name, String spellId, Boolean alwaysPrepared, Integer requiredLevel,
+                               String freeCastCounter) {
         public GrantedSpell(String name, String spellId) {
-            this(name, spellId, null, null);
+            this(name, spellId, null, null, null);
         }
 
         public GrantedSpell(String name, String spellId, Boolean alwaysPrepared) {
-            this(name, spellId, alwaysPrepared, null);
+            this(name, spellId, alwaysPrepared, null, null);
         }
     }
 }

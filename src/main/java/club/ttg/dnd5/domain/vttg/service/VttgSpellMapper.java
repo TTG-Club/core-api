@@ -49,6 +49,13 @@ public class VttgSpellMapper {
      * запрещает бонусное действие («Замедление»).
      */
     static final String BONUS_ACTION_UNIT = "bonus-action";
+    /**
+     * Бонусное действие сразу после попадания ({@code CastingUnit.BONUS_AFTER_HIT}) в
+     * словаре VTTG: по нему система предлагает наложить заклинание после попадания
+     * рукопашным оружием или безоружным ударом (кары паладина). Обычным
+     * {@link #BONUS_ACTION_UNIT} его не заменять — предложение после попадания пропало бы.
+     */
+    static final String BONUS_ACTION_AFTER_HIT_UNIT = "bonus-action-after-hit";
     private static final List<Integer> CANTRIP_SCALING_LEVELS = List.of(5, 11, 17);
     /** Способы применения VTTG: чужое значение к потребителю не уезжает. */
     private static final Set<String> DELIVERY_TYPES =
@@ -149,6 +156,7 @@ public class VttgSpellMapper {
         }
         return switch (time.getUnit()) {
             case BONUS -> BONUS_ACTION_UNIT;
+            case BONUS_AFTER_HIT -> BONUS_ACTION_AFTER_HIT_UNIT;
             case REACTION -> "reaction";
             case MINUTE -> "minute";
             case HOUR -> "hour";
