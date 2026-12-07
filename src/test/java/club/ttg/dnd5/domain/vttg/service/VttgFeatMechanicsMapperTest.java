@@ -379,6 +379,7 @@ class VttgFeatMechanicsMapperTest {
         assertEquals("Скрытность", json.get("options").get(0).get("name").asText());
         // Снятый флаг не выводится: ложь ничего не сообщает и висела бы у каждого выбора
         assertFalse(json.has("rechooseOnLongRest"));
+        assertFalse(json.has("rechooseOnLevelUp"));
         assertFalse(json.has("onlyIfNotProficient"));
         assertFalse(json.has("alwaysPrepared"));
     }
@@ -1081,6 +1082,38 @@ class VttgFeatMechanicsMapperTest {
 
         assertEquals("spell-list", json(feat).get("featData").get("choices").get(0)
                 .get("spellFilter").get("classesFromChoiceKey").asText());
+    }
+
+    /**
+     * «Магические открытия» барда: круг по ячейкам уезжает отметкой {@code fromSlots}, а
+     * случайно оставшаяся числовая граница не едет — иначе потребитель обрезал бы пул по ней.
+     * Замена при повышении уровня уезжает своим флагом.
+     */
+    @Test
+    void mapsSlotLimitedFilterAndLevelUpRechoose() {
+        Feat feat = baseFeat();
+        FeatMechanics mechanics = new FeatMechanics();
+
+        SpellFilter filter = new SpellFilter();
+        filter.setMaxLevelFromSlots(Boolean.TRUE);
+        filter.setMaxLevel(3);
+
+        MechanicChoice choice = new MechanicChoice();
+        choice.setKey("magical-discoveries");
+        choice.setType(ChoiceType.SPELL);
+        choice.setCount(2);
+        choice.setRechooseOnLevelUp(Boolean.TRUE);
+        choice.setSpellFilter(filter);
+        mechanics.setChoices(List.of(choice));
+        feat.setMechanics(mechanics);
+
+        JsonNode json = json(feat).get("featData").get("choices").get(0);
+        assertTrue(json.get("rechooseOnLevelUp").asBoolean());
+        assertFalse(json.has("rechooseOnLongRest"));
+        JsonNode spellFilter = json.get("spellFilter");
+        assertTrue(spellFilter.get("fromSlots").asBoolean());
+        assertFalse(spellFilter.has("maxLevel"));
+        assertFalse(spellFilter.has("level"));
     }
 
     /**
