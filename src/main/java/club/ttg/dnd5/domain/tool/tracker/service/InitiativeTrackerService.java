@@ -20,6 +20,7 @@ import club.ttg.dnd5.domain.user.model.User;
 import club.ttg.dnd5.exception.ApiException;
 import club.ttg.dnd5.exception.EntityNotFoundException;
 import club.ttg.dnd5.security.SecurityUtils;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -58,6 +59,7 @@ public class InitiativeTrackerService {
     private final CreatureRepository creatureRepository;
     private final InitiativeTrackerMapper trackerMapper;
     private final TrackerLimits trackerLimits;
+    private final EntityManager entityManager;
 
     /**
      * Создаёт трекер. Авторизованному — до {@link TrackerLimits} неудалённых, владение
@@ -428,14 +430,15 @@ public class InitiativeTrackerService {
 
     /**
      * Отметка активности для TTL-очистки анонимных трекеров: операции только с участниками
-     * не меняют строку трекера, поэтому updated_at обновляется явно. Значение дублируется
-     * в загруженную сущность — bulk-update не виден persistence context, а ответ должен
-     * отдавать свежий updatedAt.
+     * не меняют строку трекера, поэтому updated_at обновляется явно. Bulk-update не виден
+     * persistence context, а ответ должен отдавать свежий updatedAt, поэтому сущность
+     * перечитывается из БД. Через сеттер нельзя: updatedAt генерирует БД ({@code @UpdateTimestamp}),
+     * Hibernate считает поле неизменяемым и пишет HHH000502. Несохранённые изменения трекера
+     * сбрасываются в БД до UPDATE ({@code flushAutomatically}), так что refresh их не теряет.
      */
     private void touch(InitiativeTracker tracker) {
-        Instant now = Instant.now();
-        trackerRepository.touch(tracker.getId(), now);
-        tracker.setUpdatedAt(now);
+        trackerRepository.touch(tracker.getId(), Instant.now());
+        entityManager.refresh(tracker);
     }
 
     private String nameOrDefault(TrackerRequest request) {

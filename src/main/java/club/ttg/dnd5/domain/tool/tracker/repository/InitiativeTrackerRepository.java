@@ -25,7 +25,7 @@ public interface InitiativeTrackerRepository extends JpaRepository<InitiativeTra
      * Отметка активности трекера для TTL-очистки анонимных: операции только с участниками
      * (добавление/правка/удаление) не меняют строку трекера, поэтому updated_at обновляется явно.
      */
-    @Modifying
+    @Modifying(flushAutomatically = true)
     @Query("UPDATE InitiativeTracker t SET t.updatedAt = :now WHERE t.id = :id")
     void touch(@Param("id") UUID id, @Param("now") Instant now);
 
