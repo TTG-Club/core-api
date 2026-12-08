@@ -4,6 +4,11 @@ import club.ttg.dnd5.domain.feat.repository.FeatRepository;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.feat.model.Feat;
 import club.ttg.dnd5.domain.feat.model.FeatCategory;
+import club.ttg.dnd5.domain.feat.model.mechanics.FeatMechanics;
+import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceCounter;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceRecovery;
+import club.ttg.dnd5.domain.common.model.mechanics.SpellGrant;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.spell.repository.SpellRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -154,6 +159,149 @@ class VttgFeatMapperTest {
         assertEquals("hitPoints.max", effects.get(0).get("changes").get(0).get("key").asText());
     }
 
+    /**
+     * «Драчун в таверне»: кость безоружного удара «не меньше к4» ({@code upgrade}) —
+     * дополнительный эффект рядом с уже лежащим; выгружаются оба, новый без изменений.
+     */
+    @Test
+    void exportsTavernBrawlerUnarmedDiceAlongsideExistingEffect() throws Exception {
+        String existing = """
+                {"id": "effect-tavern-brawler-phb-push", "name": "Драчун в таверне: оттолкнуть",
+                 "changes": [], "flags": []}""";
+        String unarmedDice = """
+                {
+                  "id": "effect-tavern-brawler-phb-dice",
+                  "name": "Драчун в таверне: кость к4",
+                  "description": "Кость безоружного удара не меньше к4.",
+                  "disabled": false,
+                  "origin": "feature",
+                  "transfer": false,
+                  "duration": { "type": "permanent" },
+                  "effectTarget": "self",
+                  "changes": [
+                    { "key": "weapon.damageDice", "mode": "upgrade",
+                      "value": "1к4",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\"",
+                      "priority": 20 }
+                  ],
+                  "flags": []
+                }""";
+        Feat feat = baseFeat("tavern-brawler-phb", "Драчун в таверне", "Tavern Brawler");
+        feat.setActiveEffects(java.util.List.of(
+                objectMapper.readValue(existing, ActiveEffect.class),
+                objectMapper.readValue(unarmedDice, ActiveEffect.class)));
+
+        JsonNode effects = json(feat).get("activeEffects");
+
+        assertEquals(2, effects.size());
+        assertEquals("effect-tavern-brawler-phb-push", effects.get(0).get("id").asText());
+        assertEquals(objectMapper.readTree(unarmedDice), effects.get(1));
+    }
+
+    /**
+     * Безоружный удар, этапы 5–6: черты «Драчун в таверне» (переброс единиц и толчок
+     * срабатыванием {@code move push}), «Борец» (условие эффекта
+     * {@code target.grappledBySelf} с флагом и «Удар и захват» со спросом и
+     * спасброском {@code altAbilities}) и стиль «Сражение голыми руками» (кости
+     * {@code upgrade} и урон в начале хода по выбранному схваченному) уезжают в
+     * компендиум без единого отличия.
+     */
+    @Test
+    void exportsUnarmedStage56FeatEffectsAsIs() throws Exception {
+        String tavernBrawler = """
+                [
+                  {
+                    "id": "tavern-brawler-reroll",
+                    "name": "Драчун в таверне: переброс",
+                    "origin": "feature",
+                    "changes": [
+                      { "key": "damageDice.reroll", "mode": "add", "value": "1",
+                        "condition": "attack.unarmed === true" }
+                    ]
+                  },
+                  {
+                    "id": "tavern-brawler-push",
+                    "name": "Драчун в таверне: оттолкнуть",
+                    "origin": "feature",
+                    "triggers": [
+                      {
+                        "id": "trigger_tavern_push",
+                        "event": "attackRoll",
+                        "role": "attacker",
+                        "recipient": "other",
+                        "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                        "limit": { "max": 1, "per": "turn" },
+                        "ask": true,
+                        "actions": [{ "type": "move", "kind": "push", "distance": 5 }]
+                      }
+                    ]
+                  }
+                ]""";
+        String grappler = """
+                [
+                  {
+                    "id": "grappler-advantage",
+                    "name": "Борец: преимущество",
+                    "origin": "feature",
+                    "rollCondition": "target.grappledBySelf",
+                    "flags": ["attack.advantage"]
+                  },
+                  {
+                    "id": "grappler-punch-and-grab",
+                    "name": "Борец: удар и захват",
+                    "origin": "feature",
+                    "triggers": [
+                      {
+                        "id": "trigger_punch_and_grab",
+                        "event": "attackRoll",
+                        "role": "attacker",
+                        "recipient": "other",
+                        "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                        "limit": { "max": 1, "per": "turn" },
+                        "ask": true,
+                        "save": { "ability": "strength", "altAbilities": ["dexterity"], "dc": 0,
+                                  "dcFormula": "8 + @prof + @mod.str" },
+                        "actions": [{ "type": "applyCondition", "conditionKey": "grappled", "on": "failed" }]
+                      }
+                    ]
+                  }
+                ]""";
+        String unarmedFighting = """
+                [
+                  {
+                    "id": "unarmed-fighting-phb",
+                    "name": "Сражение голыми руками",
+                    "origin": "feature",
+                    "changes": [
+                      { "key": "weapon.damageDice", "mode": "upgrade", "value": "1к6",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\"" },
+                      { "key": "weapon.damageDice", "mode": "upgrade", "value": "1к8",
+                        "condition": "weapon.baseType === \\"unarmed-strike\\" && self.weapon === \\"none\\" && self.armor === \\"noShield\\"" }
+                    ],
+                    "triggers": [
+                      {
+                        "id": "trigger_unarmed_fighting_grapple",
+                        "event": "turnStart",
+                        "recipient": "choice",
+                        "choice": { "radius": 5, "condition": "target.grappledBySelf", "optional": true },
+                        "actions": [{ "type": "damage", "parts": [{ "formula": "1к4", "type": "bludgeoning" }] }]
+                      }
+                    ]
+                  }
+                ]""";
+
+        assertExportedAsIs(baseFeat("tavern-brawler-phb", "Драчун в таверне", "Tavern Brawler"), tavernBrawler);
+        assertExportedAsIs(baseFeat("grappler-phb", "Борец", "Grappler"), grappler);
+        assertExportedAsIs(baseFeat("unarmed-fighting-phb", "Сражение голыми руками", "Unarmed Fighting"),
+                unarmedFighting);
+    }
+
+    private void assertExportedAsIs(Feat feat, String authoredEffects) throws Exception {
+        feat.setActiveEffects(java.util.List.of(objectMapper.readValue(authoredEffects, ActiveEffect[].class)));
+
+        assertEquals(objectMapper.readTree(authoredEffects), json(feat).get("activeEffects"));
+    }
+
     /** Без эффектов поля в записи нет вовсе: пустой список равнозначен его отсутствию. */
     @Test
     void omitsActiveEffectsWhenEmpty() {
@@ -161,6 +309,36 @@ class VttgFeatMapperTest {
         feat.setActiveEffects(java.util.List.of());
 
         assertFalse(json(feat).has("activeEffects"));
+    }
+
+    /**
+     * Заклинание черты «без ячейки за счёт ресурса»: {@code freeCastCounter} уезжает в
+     * {@code featData.grantedSpells} тем же ключом, что у счётчика черты в
+     * {@code featData.counters}.
+     */
+    @Test
+    void exportsGrantedSpellFreeCastCounterWithSameCounterKey() {
+        Feat feat = baseFeat("fey-touched", "Тронутый феями", "Fey Touched");
+        GrantedSpellRef mistyStep = new GrantedSpellRef("misty-step-phb", "Туманный шаг", null);
+        mistyStep.setFreeCastCounter("fey-touched-misty-step");
+        SpellGrant grant = new SpellGrant();
+        grant.setSpells(java.util.List.of(mistyStep));
+        ResourceCounter counter = new ResourceCounter();
+        counter.setKey("fey-touched-misty-step");
+        counter.setName("Туманный шаг без ячейки");
+        counter.setMax("1");
+        counter.setRecovery(ResourceRecovery.LONG_REST);
+        FeatMechanics mechanics = new FeatMechanics();
+        mechanics.setSpells(grant);
+        mechanics.setCounters(java.util.List.of(counter));
+        feat.setMechanics(mechanics);
+
+        JsonNode featData = json(feat).get("featData");
+        JsonNode granted = featData.get("grantedSpells").get(0);
+
+        assertEquals("misty-step-phb", granted.get("spellId").asText());
+        assertEquals("fey-touched-misty-step", granted.get("freeCastCounter").asText());
+        assertEquals(granted.get("freeCastCounter").asText(), featData.get("counters").get(0).get("key").asText());
     }
 
     private JsonNode json(Feat feat) {

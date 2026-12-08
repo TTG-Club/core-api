@@ -18,6 +18,7 @@ import club.ttg.dnd5.domain.tool.tracker.rest.dto.TrackerRequest;
 import club.ttg.dnd5.domain.tool.tracker.rest.mapper.InitiativeTrackerMapper;
 import club.ttg.dnd5.domain.user.model.User;
 import club.ttg.dnd5.exception.ApiException;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -50,6 +51,7 @@ class InitiativeTrackerServiceTest {
     private final CreatureRepository creatureRepository = mock(CreatureRepository.class);
     private final InitiativeTrackerMapper trackerMapper = mock(InitiativeTrackerMapper.class);
     private final TrackerLimits trackerLimits = mock(TrackerLimits.class);
+    private final EntityManager entityManager = mock(EntityManager.class);
     private final InitiativeTrackerService service = new InitiativeTrackerService(
             trackerRepository,
             participantRepository,
@@ -57,7 +59,8 @@ class InitiativeTrackerServiceTest {
             creationRateLimiter,
             creatureRepository,
             trackerMapper,
-            trackerLimits
+            trackerLimits,
+            entityManager
     );
 
     @AfterEach

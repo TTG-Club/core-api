@@ -2,6 +2,7 @@ package club.ttg.dnd5.domain.spell.service;
 
 import club.ttg.dnd5.domain.common.dictionary.HealingType;
 import club.ttg.dnd5.domain.spell.model.QSpell;
+import club.ttg.dnd5.domain.spell.model.enums.CastingUnit;
 import club.ttg.dnd5.domain.spell.model.enums.MagicSchool;
 import club.ttg.dnd5.domain.spell.model.enums.SpellComponent;
 import club.ttg.dnd5.domain.spell.rest.dto.SpellQueryRequest;
@@ -162,8 +163,9 @@ public class SpellPredicateBuilder {
             }
         }
 
-        // Время накладывания (JSONB-массив)
-        PredicateUtils.applyJsonbTimeFilter(builder, request.getCastingTime(), "casting_time");
+        // Время накладывания (JSONB-массив): «бонусное действие» находит и «сразу после попадания»
+        PredicateUtils.applyJsonbTimeFilter(builder, request.getCastingTime(), "casting_time",
+                CastingUnit::filterUnits);
 
         // Дистанция наложения (JSONB-массив)
         PredicateUtils.applyJsonbMeasureFilter(builder, request.getDistance(), "range");

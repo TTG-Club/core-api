@@ -158,20 +158,35 @@ public class VttgFeatData {
      * как выданное тем же умением сверх них подготовку занимает. Пусто — берётся у записи
      * ({@code spellcastingAbility} и {@code grantedSpellsAlwaysPrepared} блока даров).</p>
      *
+     * <p>{@code spellcastingAbilityOptions} — характеристика группы на выбор игрока
+     * («Интеллект, Мудрость или Харизма»): лист спрашивает один раз при взятии записи и
+     * считает заклинания группы от ответа. {@code spellcastingAbility} при этом пусто —
+     * иначе потребитель, не знающий о выборе, взял бы первый вариант.</p>
+     *
      * @param name                название заклинания на момент сохранения
      * @param spellId             {@code id} записи заклинания в выгрузке (он же {@code url} на сайте)
      * @param requiredLevel       уровень персонажа, с которого заклинание доступно
      * @param spellcastingAbility характеристика заклинаний группы; пусто — как у записи
+     * @param spellcastingAbilityOptions характеристики, из которых игрок выбирает одну
+     *                            (ключи того же вида, что у {@code spellcastingAbility});
+     *                            заполнено, только когда вариантов два и больше, иначе
+     *                            поле опускается
      * @param alwaysPrepared      заклинания группы всегда подготовлены; пусто — как у записи
      * @param fromSlots           заклинание доступно, только пока у персонажа есть ячейка его
      *                            круга или выше (общая таблица мультикласса плюс магия
      *                            договора; заговоры — всегда), вместе с {@code requiredLevel}
      *                            по «И»; только {@code true}, иначе поле опускается — имя то
      *                            же, что у {@link GrantedClassSpells#fromSlots()}
+     * @param freeCastCounter     ключ ресурса записи, за счёт которого заклинание
+     *                            накладывается без ячейки базовым кругом («Удар паладина» —
+     *                            «Божественная кара»); ключ тот же, что у счётчика в
+     *                            выгрузке ({@link Counter} черты, счётчики класса); пусто —
+     *                            только ячейками, и поле опускается
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record GrantedSpell(String name, String spellId, Integer requiredLevel,
-                               String spellcastingAbility, Boolean alwaysPrepared, Boolean fromSlots) {
+                               String spellcastingAbility, List<String> spellcastingAbilityOptions,
+                               Boolean alwaysPrepared, Boolean fromSlots, String freeCastCounter) {
     }
 
     /**
@@ -197,12 +212,18 @@ public class VttgFeatData {
      * @param fromSlots           круг ограничен доступными персонажу ячейками заклинаний
      * @param requiredLevel       уровень персонажа, с которого список выдаётся; пусто — сразу
      * @param spellcastingAbility характеристика заклинаний группы; пусто — как у записи
+     * @param spellcastingAbilityOptions характеристики, из которых игрок выбирает одну
+     *                            (ключи того же вида, что у {@code spellcastingAbility});
+     *                            заполнено, только когда вариантов два и больше, иначе
+     *                            поле опускается, а {@code spellcastingAbility} при выборе
+     *                            пусто
      * @param alwaysPrepared      заклинания группы всегда подготовлены; пусто — как у записи
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record GrantedClassSpells(List<String> classKeys, Integer level, Integer maxLevel,
                                      Boolean fromSlots, Integer requiredLevel,
-                                     String spellcastingAbility, Boolean alwaysPrepared) {
+                                     String spellcastingAbility, List<String> spellcastingAbilityOptions,
+                                     Boolean alwaysPrepared) {
     }
 
     /**

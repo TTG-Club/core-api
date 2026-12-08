@@ -9,6 +9,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.List;
+
 /**
  * Ссылка на выдаваемое заклинание вместе с уровнем персонажа, с которого оно доступно.
  *
@@ -54,6 +56,17 @@ public class GrantedSpellRef extends EntityRef {
     private Ability spellcastingAbility;
 
     /**
+     * Характеристики, из которых игрок выбирает одну при взятии записи: «Интеллект,
+     * Мудрость или Харизма (на ваш выбор)». Пишется, только когда вариантов два и
+     * больше: одна характеристика лежит в {@link #spellcastingAbility}, и выбирать там
+     * нечего. При заданном выборе {@link #spellcastingAbility} пустое — иначе
+     * потребитель, не знающий о выборе, посчитал бы заклинания от первого варианта.
+     */
+    @Schema(description = "Характеристики на выбор игрока для заклинаний группы",
+            examples = {"[\"INTELLIGENCE\", \"WISDOM\", \"CHARISMA\"]"})
+    private List<Ability> spellcastingAbilityOptions;
+
+    /**
      * ЭТИ заклинания не нужно готовить. {@code null} — группа отметку не задаёт, и её
      * берут у записи ({@link SpellGrant#getAlwaysPrepared()}).
      *
@@ -77,6 +90,24 @@ public class GrantedSpellRef extends EntityRef {
      */
     @Schema(description = "Заклинание доступно только при наличии ячейки его круга или выше")
     private Boolean limitedBySlots;
+
+    /**
+     * Ключ ресурса той же записи ({@code ResourceCounter.key}), за счёт которого
+     * заклинание можно наложить без ячейки: «Удар паладина» даёт «Божественную кару»
+     * раз в продолжительный отдых. {@code null} — только ячейками, как обычно.
+     *
+     * <p>Поле лишь связывает заклинание со счётчиком: сколько раз и когда он
+     * восстанавливается, задаёт сам счётчик. Ключ хранится и уезжает в выгрузку VTTG
+     * ({@code VttgFeatData.GrantedSpell.freeCastCounter},
+     * {@code VttgSpecies.GrantedSpell.freeCastCounter}) без переименования — лист
+     * ищет по нему счётчик среди ресурсов той же записи.</p>
+     *
+     * <p>Без объявленного поля Jackson молча выбрасывал бы ключ при сохранении из
+     * мастерской: ссылка — типизированный класс, а не сырой JSON.</p>
+     */
+    @Schema(description = "Ключ ресурса записи, за счёт которого заклинание накладывается без ячейки",
+            example = "paladins-smite")
+    private String freeCastCounter;
 
     public GrantedSpellRef(String url, String name, Integer requiredLevel) {
         super(url, name);

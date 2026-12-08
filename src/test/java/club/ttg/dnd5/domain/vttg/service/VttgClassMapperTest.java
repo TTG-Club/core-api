@@ -506,6 +506,356 @@ class VttgClassMapperTest {
     }
 
     /**
+     * Монах: «Боевые искусства» (кость {@code upgrade}, характеристика списком,
+     * составное условие, флаг {@code unarmed.bonusAction}) и «Усиленные удары»
+     * (тип урона {@code "force, weapon"}) уезжают в выгрузку без единого отличия.
+     */
+    @Test
+    void exportsUnarmedStrikeEffectsAsIs() throws Exception {
+        String martialArtsEffects = """
+                [{
+                  "id": "monk-martial-arts",
+                  "name": "Боевые искусства",
+                  "description": "Безоружный удар: кость к6 → к12 по уровню монаха, лучшая из Силы и Ловкости — без доспеха и без щита. Безоружный удар бонусным действием в свой ход.",
+                  "disabled": false,
+                  "origin": "feature",
+                  "transfer": false,
+                  "duration": { "type": "permanent" },
+                  "effectTarget": "self",
+                  "changes": [
+                    { "key": "weapon.damageDice", "mode": "upgrade",
+                      "value": "1к(6 + 2 * steps(@classLevel, 5, 11, 17))",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                      "priority": 20 },
+                    { "key": "weapon.attackAbility", "mode": "override",
+                      "value": "strength, dexterity",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                      "priority": 20 }
+                  ],
+                  "flags": ["unarmed.bonusAction"]
+                }]""";
+        String empoweredStrikesEffects = """
+                [{
+                  "id": "monk-empowered-strikes",
+                  "name": "Усиленные удары",
+                  "description": "Безоружный удар наносит силовой урон или урон своего типа — на выбор.",
+                  "disabled": false,
+                  "origin": "feature",
+                  "transfer": false,
+                  "duration": { "type": "permanent" },
+                  "effectTarget": "self",
+                  "changes": [
+                    { "key": "weapon.damageType", "mode": "override",
+                      "value": "force, weapon",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\"",
+                      "priority": 20 }
+                  ],
+                  "flags": []
+                }]""";
+
+        CharacterClass monk = baseClass("monk", "Монах", "Monk");
+        ClassFeature martialArts = feature("martial-arts", 1, "Боевые искусства", "Безоружный удар.");
+        martialArts.setActiveEffects(List.of(objectMapper.readValue(martialArtsEffects, ActiveEffect[].class)));
+        ClassFeature empoweredStrikes = feature("empowered-strikes", 6, "Усиленные удары", "Силовой урон.");
+        empoweredStrikes.setActiveEffects(
+                List.of(objectMapper.readValue(empoweredStrikesEffects, ActiveEffect[].class)));
+        monk.setFeatures(List.of(martialArts, empoweredStrikes));
+
+        JsonNode features = json(monk).get("features");
+        assertEquals(objectMapper.readTree(martialArtsEffects),
+                featureByKey(features, "martial-arts").get("activeEffects"));
+        assertEquals(objectMapper.readTree(empoweredStrikesEffects),
+                featureByKey(features, "empowered-strikes").get("activeEffects"));
+    }
+
+    /**
+     * Монах, этапы 5–6: «Боевые искусства» с условием эффекта о листе и оружием
+     * монаха, «Шквал ударов» (применение с ценой хода и счётчиком, срок до конца
+     * текущего хода, запас {@code unarmed.freeStrikes}), «Оглушающий удар»
+     * (срабатывание с оплатой, спасброском {@code dcFormula} и состоянием со сроком),
+     * приём «Открытой ладони» ({@code attack.flurry}) и «Рука вреда» (урон формулой)
+     * у подклассов — всё уезжает в выгрузку без единого отличия.
+     */
+    @Test
+    void exportsMonkStage56EffectsTriggersAndActivationAsIs() throws Exception {
+        String martialArtsEffects = """
+                [{
+                  "id": "monk-martial-arts",
+                  "name": "Боевые искусства",
+                  "origin": "feature",
+                  "effectTarget": "self",
+                  "duration": { "type": "permanent" },
+                  "rollCondition": "self.armor === \\"none\\" && self.armor === \\"noShield\\"",
+                  "changes": [
+                    { "key": "weapon.damageDice", "mode": "upgrade",
+                      "value": "1к(6 + 2 * steps(@classLevel, 5, 11, 17))",
+                      "condition": "weapon.baseType === \\"unarmed-strike\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"" },
+                    { "key": "weapon.damageDice", "mode": "upgrade",
+                      "value": "1к(6 + 2 * steps(@classLevel, 5, 11, 17))",
+                      "condition": "weapon.category === \\"simple\\" && weapon.rangeType === \\"melee\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"" },
+                    { "key": "weapon.attackAbility", "mode": "override",
+                      "value": "strength, dexterity",
+                      "condition": "weapon.category === \\"martial\\" && weapon.rangeType === \\"melee\\" && weapon.property === \\"light\\" && self.armor === \\"none\\" && self.armor === \\"noShield\\"" }
+                  ],
+                  "flags": ["unarmed.bonusAction"]
+                }]""";
+        String flurryEffects = """
+                [{
+                  "id": "monk-flurry-of-blows",
+                  "name": "Шквал ударов",
+                  "origin": "feature",
+                  "effectTarget": "self",
+                  "activation": { "mode": "use", "cost": "bonus", "counter": "focus" },
+                  "duration": { "type": "turn", "turnAnchor": "carrier", "turnTiming": "end" },
+                  "turnCurrent": true,
+                  "changes": [
+                    { "key": "unarmed.freeStrikes", "mode": "add", "value": "2 + steps(@classLevel, 10)" }
+                  ]
+                }]""";
+        String stunningStrikeEffects = """
+                [{
+                  "id": "monk-stunning-strike",
+                  "name": "Оглушающий удар",
+                  "origin": "feature",
+                  "triggers": [{
+                    "id": "trigger_stunning_strike",
+                    "event": "attackRoll",
+                    "role": "attacker",
+                    "recipient": "other",
+                    "condition": "attack.landed === true && attack.kind === \\"melee\\"",
+                    "limit": { "max": 1, "per": "turn" },
+                    "pay": [{ "kind": "counter", "counter": "focus" }],
+                    "save": { "ability": "constitution", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                    "actions": [
+                      { "type": "applyCondition", "conditionKey": "stunned",
+                        "duration": { "type": "turn", "value": 1 }, "on": "failed" }
+                    ]
+                  }]
+                }]""";
+        String openHandEffects = """
+                [{
+                  "id": "open-hand-topple",
+                  "name": "Техника открытой ладони: сбить с ног",
+                  "origin": "feature",
+                  "triggers": [{
+                    "id": "trigger_topple",
+                    "event": "attackRoll",
+                    "role": "attacker",
+                    "recipient": "other",
+                    "condition": "attack.landed === true && attack.flurry === true",
+                    "save": { "ability": "dexterity", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                    "actions": [{ "type": "applyCondition", "conditionKey": "prone", "on": "failed" }]
+                  }]
+                }]""";
+        String handOfHarmEffects = """
+                [{
+                  "id": "monk-hand-of-harm",
+                  "name": "Рука вреда",
+                  "origin": "feature",
+                  "triggers": [{
+                    "id": "trigger_hand_of_harm",
+                    "event": "attackRoll",
+                    "role": "attacker",
+                    "recipient": "other",
+                    "condition": "attack.landed === true && attack.kind === \\"unarmed\\"",
+                    "limit": { "max": 1, "per": "turn" },
+                    "pay": [{ "kind": "counter", "counter": "focus" }],
+                    "actions": [{ "type": "damage",
+                      "parts": [{ "formula": "1к(6 + 2 * steps(@classLevel, 5, 11, 17)) + @mod.wis", "type": "necrotic" }] }]
+                  }]
+                }]""";
+
+        CharacterClass monk = baseClass("monk", "Монах", "Monk");
+        ClassFeature martialArts = feature("martial-arts", 1, "Боевые искусства", "Безоружный удар.");
+        martialArts.setActiveEffects(List.of(objectMapper.readValue(martialArtsEffects, ActiveEffect[].class)));
+        ClassFeature flurry = feature("flurry-of-blows", 2, "Шквал ударов", "Два безоружных удара.");
+        flurry.setActiveEffects(List.of(objectMapper.readValue(flurryEffects, ActiveEffect[].class)));
+        ClassFeature stunningStrike = feature("stunning-strike", 5, "Оглушающий удар", "Ошеломить.");
+        stunningStrike.setActiveEffects(
+                List.of(objectMapper.readValue(stunningStrikeEffects, ActiveEffect[].class)));
+        monk.setFeatures(List.of(martialArts, flurry, stunningStrike));
+
+        CharacterClass openHand = baseClass("warrior-of-the-open-hand", "Воин открытой ладони",
+                "Warrior of the Open Hand");
+        ClassFeature technique = feature("open-hand-technique", 3, "Техника открытой ладони", "Приёмы.");
+        technique.setActiveEffects(List.of(objectMapper.readValue(openHandEffects, ActiveEffect[].class)));
+        openHand.setFeatures(List.of(technique));
+        CharacterClass mercy = baseClass("warrior-of-mercy", "Воин милосердия", "Warrior of Mercy");
+        ClassFeature handOfHarm = feature("hand-of-harm", 3, "Рука вреда", "Некротический урон.");
+        handOfHarm.setActiveEffects(List.of(objectMapper.readValue(handOfHarmEffects, ActiveEffect[].class)));
+        mercy.setFeatures(List.of(handOfHarm));
+        monk.setSubclasses(List.of(openHand, mercy));
+
+        JsonNode json = json(monk);
+        JsonNode features = json.get("features");
+        assertEquals(objectMapper.readTree(martialArtsEffects),
+                featureByKey(features, "martial-arts").get("activeEffects"));
+        assertEquals(objectMapper.readTree(flurryEffects),
+                featureByKey(features, "flurry-of-blows").get("activeEffects"));
+        assertEquals(objectMapper.readTree(stunningStrikeEffects),
+                featureByKey(features, "stunning-strike").get("activeEffects"));
+        assertEquals(objectMapper.readTree(openHandEffects),
+                featureByKey(subclassByKey(json, "warrior-of-the-open-hand").get("features"),
+                        "open-hand-technique").get("activeEffects"));
+        assertEquals(objectMapper.readTree(handOfHarmEffects),
+                featureByKey(subclassByKey(json, "warrior-of-mercy").get("features"), "hand-of-harm")
+                        .get("activeEffects"));
+    }
+
+    /**
+     * Божественная кара паладина: срабатывание с ценой хода {@code bonus}, оплатой
+     * ячейкой {@code spellSlot} и уроном формулой {@code (1 + @paid.slotLevel)к8}
+     * уезжает в выгрузку без единого отличия.
+     */
+    @Test
+    void exportsDivineSmiteTriggerAsIs() throws Exception {
+        String smiteEffects = """
+                [{
+                  "id": "paladin-divine-smite",
+                  "name": "Божественная кара",
+                  "origin": "feature",
+                  "triggers": [{
+                    "id": "trigger_smite",
+                    "event": "attackRoll",
+                    "role": "attacker",
+                    "recipient": "other",
+                    "cost": "bonus",
+                    "condition": "attack.landed === true && attack.kind === \\"melee\\"",
+                    "pay": [{ "kind": "spellSlot" }],
+                    "actions": [
+                      { "type": "damage", "parts": [{ "formula": "(1 + @paid.slotLevel)к8", "type": "radiant" }] }
+                    ]
+                  }]
+                }]""";
+
+        CharacterClass paladin = baseClass("paladin", "Паладин", "Paladin");
+        ClassFeature smite = feature("divine-smite", 2, "Божественная кара", "Излучение.");
+        smite.setActiveEffects(List.of(objectMapper.readValue(smiteEffects, ActiveEffect[].class)));
+        paladin.setFeatures(List.of(smite));
+
+        assertEquals(objectMapper.readTree(smiteEffects),
+                featureByKey(json(paladin).get("features"), "divine-smite").get("activeEffects"));
+    }
+
+    /**
+     * «Техника Открытой ладони» подкласса монаха: срабатывание с вариантами «на выбор»
+     * ({@code variants} с подписью, спасброском и действиями), пустым {@code actions: []} и
+     * флагами у отметки {@code applyTag} уезжает в выгрузку подкласса без единого отличия —
+     * пустой массив остаётся массивом, {@code dc: 0} — нулём.
+     */
+    @Test
+    void exportsOpenHandTechniqueVariantsAsIs() throws Exception {
+        String openHandEffects = """
+                [{
+                  "name": "Техника Открытой ладони",
+                  "origin": "feature",
+                  "triggers": [{
+                    "id": "trigger_open_hand",
+                    "event": "attackRoll",
+                    "role": "attacker",
+                    "recipient": "other",
+                    "condition": "attack.landed === true && attack.flurry === true",
+                    "actions": [],
+                    "variants": [
+                      { "id": "addle", "label": "Спутать",
+                        "actions": [{ "type": "applyTag", "tag": "open-hand-addle",
+                                      "label": "Спутан: без провоцированных атак",
+                                      "flags": ["actions.noOpportunityAttack"] }] },
+                      { "id": "push", "label": "Оттолкнуть",
+                        "save": { "ability": "strength", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                        "actions": [{ "type": "move", "kind": "push", "distance": 15, "upTo": true,
+                                      "from": "subject", "on": "failed" }] },
+                      { "id": "topple", "label": "Сбить с ног",
+                        "save": { "ability": "dexterity", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                        "actions": [{ "type": "applyCondition", "conditionKey": "prone", "on": "failed" }] }
+                    ]
+                  }]
+                }]""";
+
+        CharacterClass monk = baseClass("monk", "Монах", "Monk");
+        CharacterClass openHand = baseClass("warrior-of-the-open-hand-phb", "Воин Открытой ладони",
+                "Warrior of the Open Hand");
+        ClassFeature technique = feature("open-hand-technique", 3, "Техника Открытой ладони", "Приёмы.");
+        technique.setActiveEffects(List.of(objectMapper.readValue(openHandEffects, ActiveEffect[].class)));
+        openHand.setFeatures(List.of(technique));
+        monk.setSubclasses(List.of(openHand));
+
+        JsonNode exported = featureByKey(subclassByKey(json(monk), "warrior-of-the-open-hand").get("features"),
+                "open-hand-technique").get("activeEffects");
+
+        assertEquals(objectMapper.readTree(openHandEffects), exported);
+        JsonNode trigger = exported.get(0).get("triggers").get(0);
+        assertTrue(trigger.get("actions").isArray());
+        assertEquals(0, trigger.get("actions").size());
+        assertTrue(trigger.get("variants").get(2).get("save").get("dc").isInt());
+        assertEquals(0, trigger.get("variants").get(2).get("save").get("dc").asInt());
+    }
+
+    /**
+     * «Удар паладина»: «Божественная кара» выдана умением с {@code freeCastCounter} —
+     * поле уезжает в {@code featData.grantedSpells} умения, а ресурс, на который оно
+     * ссылается, — в счётчики класса с тем же ключом, без переименования.
+     */
+    @Test
+    void exportsDivineSmiteFreeCastCounterWithSameCounterKey() {
+        CharacterClass paladin = baseClass("paladin-phb", "Паладин", "Paladin");
+        ClassFeature paladinsSmite = feature("paladins-smite", 2, "Удар паладина",
+                "Раз в продолжительный отдых — «Божественная кара» без ячейки.");
+
+        GrantedSpellRef divineSmite = new GrantedSpellRef("divine-smite-phb", "Божественная кара", null);
+        divineSmite.setAlwaysPrepared(true);
+        divineSmite.setFreeCastCounter("paladins-smite");
+        SpellGrant grant = new SpellGrant();
+        grant.setSpells(List.of(divineSmite));
+        ClassMechanics mechanics = new ClassMechanics();
+        mechanics.setSpells(grant);
+        mechanics.setCounters(List.of(counter("paladins-smite", "1", null)));
+        paladinsSmite.setMechanics(mechanics);
+        paladin.setFeatures(List.of(paladinsSmite));
+
+        JsonNode json = json(paladin);
+        JsonNode feature = featureByKey(json.get("features"), "paladins-smite");
+        JsonNode granted = feature.get("featData").get("grantedSpells").get(0);
+
+        assertEquals("[\"divine-smite-phb\"]", feature.get("grantedSpells").toString());
+        assertEquals("Божественная кара", granted.get("name").asText());
+        assertEquals("divine-smite-phb", granted.get("spellId").asText());
+        assertTrue(granted.get("alwaysPrepared").asBoolean());
+        assertEquals("paladins-smite", granted.get("freeCastCounter").asText());
+
+        JsonNode counter = counterByKey(json.get("counters"), "paladins-smite");
+        assertEquals("paladins-smite", counter.get("featureKey").asText());
+        assertEquals(granted.get("freeCastCounter").asText(), counter.get("key").asText());
+    }
+
+    /** Без {@code freeCastCounter} заклинание накладывается только ячейками — поля нет вовсе. */
+    @Test
+    void omitsFreeCastCounterWhenNotSet() {
+        CharacterClass paladin = baseClass("paladin-phb", "Паладин", "Paladin");
+        ClassFeature feature = feature("paladins-smite", 2, "Удар паладина", "Кара.");
+        SpellGrant grant = new SpellGrant();
+        grant.setSpells(List.of(new GrantedSpellRef("divine-smite-phb", "Божественная кара", null)));
+        ClassMechanics mechanics = new ClassMechanics();
+        mechanics.setSpells(grant);
+        feature.setMechanics(mechanics);
+        paladin.setFeatures(List.of(feature));
+
+        JsonNode granted = featureByKey(json(paladin).get("features"), "paladins-smite")
+                .get("featData").get("grantedSpells").get(0);
+        assertFalse(granted.has("freeCastCounter"));
+    }
+
+    /** Подкласс выгрузки по ключу. */
+    private JsonNode subclassByKey(JsonNode json, String key) {
+        for (JsonNode subclass : json.get("subclasses")) {
+            if (key.equals(subclass.get("key").asText())) {
+                return subclass;
+            }
+        }
+        throw new AssertionError("Подкласс не выгружен: " + key);
+    }
+
+    /**
      * «Ярость»: действие срабатывания {@code refreshDuration} («продлить срок», с
      * необязательным {@code on}) лежит сырым JSON внутри {@code triggers} и уезжает в
      * выгрузку как есть — бэкенд типы действий не сверяет.
@@ -617,6 +967,45 @@ class VttgClassMapperTest {
         assertFalse(group.get("alwaysPrepared").asBoolean());
         assertFalse(feature.has("grantedSpells"));
         assertTrue(feature.get("featData") == null || !feature.get("featData").has("grantedClassSpells"));
+    }
+
+    /**
+     * Характеристика на выбор игрока доезжает и у умения класса: у списка класса — полем
+     * самого умения, у перечисленных заклинаний — в блоке даров.
+     */
+    @Test
+    void exportsSpellcastingAbilityOptionsOfFeatureGroups() {
+        CharacterClass sorcerer = baseClass("sorcerer", "Чародей", "Sorcerer");
+        ClassFeature spellcasting = feature("spellcasting", 1, "Использование заклинаний", "Магия.");
+
+        List<Ability> options = List.of(Ability.INTELLIGENCE, Ability.WISDOM, Ability.CHARISMA);
+        ClassSpellListGrant classList = new ClassSpellListGrant();
+        classList.setClasses(List.of(new EntityRef("sorcerer-phb", "Чародей")));
+        classList.setSpellcastingAbilityOptions(options);
+        ClassSpellListGrant single = new ClassSpellListGrant();
+        single.setClasses(List.of(new EntityRef("sorcerer-phb", "Чародей")));
+        single.setSpellcastingAbility(Ability.CHARISMA);
+        single.setSpellcastingAbilityOptions(List.of(Ability.CHARISMA));
+        GrantedSpellRef spell = spellRef("misty-step", null, null);
+        spell.setSpellcastingAbilityOptions(options);
+        SpellGrant grant = new SpellGrant();
+        grant.setClassLists(List.of(classList, single));
+        grant.setSpells(List.of(spell));
+        ClassMechanics mechanics = new ClassMechanics();
+        mechanics.setSpells(grant);
+        spellcasting.setMechanics(mechanics);
+        sorcerer.setFeatures(List.of(spellcasting));
+
+        JsonNode feature = json(sorcerer).get("features").get(0);
+        String expected = "[\"intelligence\",\"wisdom\",\"charisma\"]";
+
+        JsonNode groups = feature.get("grantedClassSpells");
+        assertEquals(expected, groups.get(0).get("spellcastingAbilityOptions").toString());
+        assertFalse(groups.get(0).has("spellcastingAbility"));
+        assertFalse(groups.get(1).has("spellcastingAbilityOptions"));
+        assertEquals("charisma", groups.get(1).get("spellcastingAbility").asText());
+        assertEquals(expected, feature.get("featData").get("grantedSpells").get(0)
+                .get("spellcastingAbilityOptions").toString());
     }
 
     private static GrantedSpellRef spellRef(String url, Integer requiredLevel, Boolean alwaysPrepared) {
