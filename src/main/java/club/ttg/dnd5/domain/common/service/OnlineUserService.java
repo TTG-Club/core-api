@@ -176,6 +176,56 @@ public class OnlineUserService
         }
     }
 
+    /**
+     * Отметка о скачивании приложения. Считает всё online-service, мы только добавляем сайт и
+     * служебный токен.
+     */
+    public void download(String app, String build, String format, String version, String key)
+    {
+        try
+        {
+            restClient.post()
+                    .uri("/api/v1/online/downloads")
+                    .headers(this::addServiceHeaders)
+                    .body(new DownloadRequest(properties.getSiteId(), app, build, format, version, key))
+                    .retrieve()
+                    .toBodilessEntity();
+        }
+        catch (RestClientResponseException ex)
+        {
+            throw asResponseStatusException(ex);
+        }
+        catch (RestClientException ex)
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Online service is unavailable", ex);
+        }
+    }
+
+    /**
+     * Скачивания приложений. Считает и хранит их online-service, ответ отдаём как есть.
+     */
+    public DownloadStatsResponse getDownloads()
+    {
+        try
+        {
+            DownloadStatsResponse response = restClient.get()
+                    .uri("/api/v1/online/downloads")
+                    .headers(this::addServiceHeaders)
+                    .retrieve()
+                    .body(DownloadStatsResponse.class);
+
+            return response == null ? new DownloadStatsResponse(List.of()) : response;
+        }
+        catch (RestClientResponseException ex)
+        {
+            throw asResponseStatusException(ex);
+        }
+        catch (RestClientException ex)
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Online service is unavailable", ex);
+        }
+    }
+
     private void addServiceHeaders(HttpHeaders headers)
     {
         String token = properties.getApiToken();
@@ -217,6 +267,72 @@ public class OnlineUserService
     public record HeartbeatResponse(long total) {}
 
     public record UsageRequest(String siteId, String feature, String key, OnlineType type, int activeSeconds) {}
+
+    public record DownloadRequest(
+            String siteId,
+            String app,
+            String build,
+            String format,
+            String version,
+            String key
+    ) {}
+
+    @Schema(description = "Скачивания приложений с сайтов")
+    public record DownloadStatsResponse(
+            @Schema(description = "По одной записи на каждое отслеживаемое приложение")
+            List<AppDownloadStats> apps
+    ) {}
+
+    @Schema(description = "Скачивания одного приложения")
+    public record AppDownloadStats(
+            @Schema(description = "Приложение", example = "vttg")
+            String app,
+
+            @Schema(description = "Сколько раз скачали за всё время учёта")
+            long total,
+
+            @Schema(description = "За всё время по сборкам и форматам, самые скачиваемые сначала")
+            List<FileDownloads> files,
+
+            @Schema(description = "За всё время по версиям, новые сначала")
+            List<VersionDownloads> versions,
+
+            @Schema(description = "Те же скачивания за разные периоды")
+            List<DownloadPeriodStats> periods
+    ) {}
+
+    @Schema(description = "Скачивания одного файла")
+    public record FileDownloads(
+            @Schema(description = "Сборка", example = "windows-x64")
+            String build,
+
+            @Schema(description = "Формат файла", example = "exe")
+            String format,
+
+            @Schema(description = "Сколько раз скачали")
+            long total
+    ) {}
+
+    @Schema(description = "Скачивания одной версии")
+    public record VersionDownloads(
+            @Schema(description = "Версия", example = "1.0.13")
+            String version,
+
+            @Schema(description = "Сколько раз скачали")
+            long total
+    ) {}
+
+    @Schema(description = "Скачивания за период")
+    public record DownloadPeriodStats(
+            @Schema(description = "За сколько последних суток (включая сегодня) посчитан срез")
+            int days,
+
+            @Schema(description = "Сколько раз скачали")
+            long downloads,
+
+            @Schema(description = "Сколько разных посетителей скачивали")
+            long people
+    ) {}
 
     /**
      * Поля {@code players}, {@code preferences} и {@code usage} отдаёт только online-service, и мы

@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -157,6 +158,29 @@ public class OnlineUserController
         return service.getHistory(Math.clamp(days, 1, 365));
     }
 
+    /**
+     * Сайт шлёт отметку, когда посетитель нажимает «Скачать». Сам файл отдаёт хранилище, до нас
+     * он не доходит. Открыто всем: скачивают и гости.
+     */
+    @Operation(summary = "Отметить скачивание приложения с сайта (например, установщика VTTG). "
+            + "Открыто всем. Ответ — 204; нарушение правил полей — 400")
+    @PostMapping("/downloads")
+    public ResponseEntity<Void> download(@Valid @RequestBody OnlineDownloadRequest request)
+    {
+        service.download(request.app(), request.build(), request.format(), request.version(), request.key());
+
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Сколько раз скачивали приложения с сайтов: за всё время, по сборкам, по версиям "
+            + "и за разные периоды. Только для роли ADMIN")
+    @Secured("ADMIN")
+    @GetMapping("/downloads")
+    public OnlineUserService.DownloadStatsResponse downloads()
+    {
+        return service.getDownloads();
+    }
+
     private static boolean isAuthenticated(Authentication authentication)
     {
         return authentication != null
@@ -216,5 +240,32 @@ public class OnlineUserController
             @Min(0)
             @Max(300)
             Integer activeSeconds
+    ) {}
+
+    @Schema(description = "Отметка о скачивании приложения с сайта")
+    public record OnlineDownloadRequest(
+            @Schema(description = "Приложение", example = "vttg")
+            @NotBlank
+            @Pattern(regexp = "^[a-z0-9][a-z0-9_-]{0,31}$")
+            String app,
+
+            @Schema(description = "Сборка", example = "windows-x64")
+            @NotBlank
+            @Pattern(regexp = "^[a-z0-9][a-z0-9_-]{0,31}$")
+            String build,
+
+            @Schema(description = "Формат файла", example = "exe")
+            @NotBlank
+            @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9.]{0,15}$")
+            String format,
+
+            @Schema(description = "Версия скачанной сборки", example = "1.0.13")
+            @Pattern(regexp = "^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$")
+            String version,
+
+            @Schema(description = "Кто скачал: имя пользователя или UUID гостя. Без него скачивание "
+                    + "учитывается, но в число людей не попадает")
+            @Size(max = 128)
+            String key
     ) {}
 }
