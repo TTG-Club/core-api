@@ -2,6 +2,7 @@ package club.ttg.dnd5.dto.base.filters;
 
 import club.ttg.dnd5.domain.common.dictionary.Ability;
 import club.ttg.dnd5.domain.common.dictionary.DamageType;
+import club.ttg.dnd5.domain.spell.model.enums.CastingUnit;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.dsl.Expressions;
 import com.querydsl.core.types.dsl.NumberPath;
@@ -215,6 +216,52 @@ class PredicateUtilsExcludeTest
             PredicateUtils.applyStringFilter(builder, include(Set.of("2024")), STRING_PATH);
 
             assertFalse(sql(builder).contains("is null"), sql(builder));
+        }
+    }
+
+    @Nested
+    @DisplayName("Время накладывания: «бонусное действие» находит и «сразу после попадания»")
+    class CastingTimeUnitVariants
+    {
+        @Test
+        @DisplayName("включить: бонусное действие — обе единицы")
+        void bonusIncludesAfterHit()
+        {
+            BooleanBuilder builder = new BooleanBuilder();
+            PredicateUtils.applyJsonbTimeFilter(builder, include(Set.of("BONUS")), "casting_time",
+                    CastingUnit::filterUnits);
+
+            String sql = sql(builder);
+            assertTrue(sql.contains("(elem->>'unit') IN ('BONUS', 'BONUS_AFTER_HIT')"), sql);
+        }
+
+        @Test
+        @DisplayName("исключить: бонусное действие убирает обе единицы")
+        void bonusExcludeRemovesAfterHit()
+        {
+            BooleanBuilder builder = new BooleanBuilder();
+            PredicateUtils.applyJsonbTimeFilter(builder, exclude(Set.of("BONUS")), "casting_time",
+                    CastingUnit::filterUnits);
+
+            String sql = sql(builder);
+            assertTrue(sql.contains("IN ('BONUS', 'BONUS_AFTER_HIT')"), sql);
+            assertTrue(sql.startsWith("!"), sql);
+        }
+
+        @Test
+        @DisplayName("прочие единицы и значения с числом сверяются как прежде")
+        void otherUnitsUnchanged()
+        {
+            BooleanBuilder builder = new BooleanBuilder();
+            PredicateUtils.applyJsonbTimeFilter(builder, include(Set.of("ACTION")), "casting_time",
+                    CastingUnit::filterUnits);
+            assertTrue(sql(builder).contains("(elem->>'unit') = 'ACTION'"), sql(builder));
+
+            BooleanBuilder valued = new BooleanBuilder();
+            PredicateUtils.applyJsonbTimeFilter(valued, include(Set.of("10_MINUTE")), "casting_time",
+                    CastingUnit::filterUnits);
+            assertTrue(sql(valued).contains("(elem->>'unit') = 'MINUTE' AND (elem->>'value')::bigint = 10"),
+                    sql(valued));
         }
     }
 }

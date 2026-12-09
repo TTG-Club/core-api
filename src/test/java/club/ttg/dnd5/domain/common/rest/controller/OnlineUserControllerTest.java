@@ -129,6 +129,78 @@ class OnlineUserControllerTest
         );
     }
 
+    @Test
+    void downloadIsPassedToOnlineServiceAndAnswers204() throws Exception
+    {
+        MockHttpServletResponse response = postDownload("""
+                { "app": "vttg", "build": "linux-x64", "format": "AppImage", "version": "1.0.13", "key": "guest-uuid" }
+                """);
+
+        assertEquals(204, response.getStatus());
+        verify(service).download("vttg", "linux-x64", "AppImage", "1.0.13", "guest-uuid");
+    }
+
+    @Test
+    void downloadWithoutVersionAndKeyIsAccepted() throws Exception
+    {
+        assertEquals(204, postDownload("""
+                { "app": "vttg", "build": "windows-x64", "format": "exe" }
+                """).getStatus());
+        verify(service).download("vttg", "windows-x64", "exe", null, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{ \"build\": \"windows-x64\", \"format\": \"exe\" }",
+            "{ \"app\": \"VTTG\", \"build\": \"windows-x64\", \"format\": \"exe\" }",
+            "{ \"app\": \"vttg\", \"build\": \"windows x64\", \"format\": \"exe\" }",
+            "{ \"app\": \"vttg\", \"build\": \"windows-x64\", \"format\": \"\" }",
+            "{ \"app\": \"vttg\", \"build\": \"windows-x64\", \"format\": \"exe\", \"version\": \"1 <b>\" }"
+    })
+    void invalidDownloadAnswers400AndIsNotForwarded(String body) throws Exception
+    {
+        assertEquals(400, postDownload(body).getStatus());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void downloadsAreReturnedToAdminPanel() throws Exception
+    {
+        when(service.getDownloads()).thenReturn(new OnlineUserService.DownloadStatsResponse(List.of(
+                new OnlineUserService.AppDownloadStats(
+                        "vttg",
+                        12,
+                        List.of(new OnlineUserService.FileDownloads("windows-x64", "exe", 12)),
+                        List.of(new OnlineUserService.VersionDownloads("1.0.13", 12)),
+                        List.of(new OnlineUserService.DownloadPeriodStats(1, 3, 2))
+                )
+        )));
+
+        MockHttpServletResponse response = mockMvc.perform(get("/api/v2/online/downloads"))
+                .andReturn()
+                .getResponse();
+
+        assertEquals(200, response.getStatus());
+        assertEquals(
+                objectMapper.readTree("""
+                        { "apps": [ { "app": "vttg", "total": 12,
+                          "files": [ { "build": "windows-x64", "format": "exe", "total": 12 } ],
+                          "versions": [ { "version": "1.0.13", "total": 12 } ],
+                          "periods": [ { "days": 1, "downloads": 3, "people": 2 } ] } ] }
+                        """),
+                objectMapper.readTree(response.getContentAsString(StandardCharsets.UTF_8))
+        );
+    }
+
+    private MockHttpServletResponse postDownload(String body) throws Exception
+    {
+        return mockMvc.perform(post("/api/v2/online/downloads")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andReturn()
+                .getResponse();
+    }
+
     private MockHttpServletResponse postUsage(String body) throws Exception
     {
         return mockMvc.perform(post(USAGE_URL)

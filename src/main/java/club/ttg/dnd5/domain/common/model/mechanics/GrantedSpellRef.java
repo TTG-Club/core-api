@@ -91,6 +91,24 @@ public class GrantedSpellRef extends EntityRef {
     @Schema(description = "Заклинание доступно только при наличии ячейки его круга или выше")
     private Boolean limitedBySlots;
 
+    /**
+     * Ключ ресурса той же записи ({@code ResourceCounter.key}), за счёт которого
+     * заклинание можно наложить без ячейки: «Удар паладина» даёт «Божественную кару»
+     * раз в продолжительный отдых. {@code null} — только ячейками, как обычно.
+     *
+     * <p>Поле лишь связывает заклинание со счётчиком: сколько раз и когда он
+     * восстанавливается, задаёт сам счётчик. Ключ хранится и уезжает в выгрузку VTTG
+     * ({@code VttgFeatData.GrantedSpell.freeCastCounter},
+     * {@code VttgSpecies.GrantedSpell.freeCastCounter}) без переименования — лист
+     * ищет по нему счётчик среди ресурсов той же записи.</p>
+     *
+     * <p>Без объявленного поля Jackson молча выбрасывал бы ключ при сохранении из
+     * мастерской: ссылка — типизированный класс, а не сырой JSON.</p>
+     */
+    @Schema(description = "Ключ ресурса записи, за счёт которого заклинание накладывается без ячейки",
+            example = "paladins-smite")
+    private String freeCastCounter;
+
     public GrantedSpellRef(String url, String name, Integer requiredLevel) {
         super(url, name);
         this.requiredLevel = requiredLevel;

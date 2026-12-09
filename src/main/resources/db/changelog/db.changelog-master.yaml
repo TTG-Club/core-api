@@ -449,3 +449,7 @@ databaseChangeLog:
       file: db/changelog/2026/11/25-01-image-frame.yaml
   - include:
       file: db/changelog/2026/11/29-01-item-contents-uses.yaml
+  - include:
+      file: db/changelog/2026/12/09-01-vttg-compendium-download.yaml
+  - include:
+      file: db/changelog/2026/12/09-02-class-subclass-link.yaml

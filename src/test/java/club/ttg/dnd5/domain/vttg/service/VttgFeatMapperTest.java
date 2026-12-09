@@ -4,6 +4,11 @@ import club.ttg.dnd5.domain.feat.repository.FeatRepository;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.feat.model.Feat;
 import club.ttg.dnd5.domain.feat.model.FeatCategory;
+import club.ttg.dnd5.domain.feat.model.mechanics.FeatMechanics;
+import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceCounter;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceRecovery;
+import club.ttg.dnd5.domain.common.model.mechanics.SpellGrant;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.spell.repository.SpellRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -304,6 +309,36 @@ class VttgFeatMapperTest {
         feat.setActiveEffects(java.util.List.of());
 
         assertFalse(json(feat).has("activeEffects"));
+    }
+
+    /**
+     * Заклинание черты «без ячейки за счёт ресурса»: {@code freeCastCounter} уезжает в
+     * {@code featData.grantedSpells} тем же ключом, что у счётчика черты в
+     * {@code featData.counters}.
+     */
+    @Test
+    void exportsGrantedSpellFreeCastCounterWithSameCounterKey() {
+        Feat feat = baseFeat("fey-touched", "Тронутый феями", "Fey Touched");
+        GrantedSpellRef mistyStep = new GrantedSpellRef("misty-step-phb", "Туманный шаг", null);
+        mistyStep.setFreeCastCounter("fey-touched-misty-step");
+        SpellGrant grant = new SpellGrant();
+        grant.setSpells(java.util.List.of(mistyStep));
+        ResourceCounter counter = new ResourceCounter();
+        counter.setKey("fey-touched-misty-step");
+        counter.setName("Туманный шаг без ячейки");
+        counter.setMax("1");
+        counter.setRecovery(ResourceRecovery.LONG_REST);
+        FeatMechanics mechanics = new FeatMechanics();
+        mechanics.setSpells(grant);
+        mechanics.setCounters(java.util.List.of(counter));
+        feat.setMechanics(mechanics);
+
+        JsonNode featData = json(feat).get("featData");
+        JsonNode granted = featData.get("grantedSpells").get(0);
+
+        assertEquals("misty-step-phb", granted.get("spellId").asText());
+        assertEquals("fey-touched-misty-step", granted.get("freeCastCounter").asText());
+        assertEquals(granted.get("freeCastCounter").asText(), featData.get("counters").get(0).get("key").asText());
     }
 
     private JsonNode json(Feat feat) {

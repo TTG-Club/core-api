@@ -738,6 +738,114 @@ class VttgClassMapperTest {
                 featureByKey(json(paladin).get("features"), "divine-smite").get("activeEffects"));
     }
 
+    /**
+     * «Техника Открытой ладони» подкласса монаха: срабатывание с вариантами «на выбор»
+     * ({@code variants} с подписью, спасброском и действиями), пустым {@code actions: []} и
+     * флагами у отметки {@code applyTag} уезжает в выгрузку подкласса без единого отличия —
+     * пустой массив остаётся массивом, {@code dc: 0} — нулём.
+     */
+    @Test
+    void exportsOpenHandTechniqueVariantsAsIs() throws Exception {
+        String openHandEffects = """
+                [{
+                  "name": "Техника Открытой ладони",
+                  "origin": "feature",
+                  "triggers": [{
+                    "id": "trigger_open_hand",
+                    "event": "attackRoll",
+                    "role": "attacker",
+                    "recipient": "other",
+                    "condition": "attack.landed === true && attack.flurry === true",
+                    "actions": [],
+                    "variants": [
+                      { "id": "addle", "label": "Спутать",
+                        "actions": [{ "type": "applyTag", "tag": "open-hand-addle",
+                                      "label": "Спутан: без провоцированных атак",
+                                      "flags": ["actions.noOpportunityAttack"] }] },
+                      { "id": "push", "label": "Оттолкнуть",
+                        "save": { "ability": "strength", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                        "actions": [{ "type": "move", "kind": "push", "distance": 15, "upTo": true,
+                                      "from": "subject", "on": "failed" }] },
+                      { "id": "topple", "label": "Сбить с ног",
+                        "save": { "ability": "dexterity", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                        "actions": [{ "type": "applyCondition", "conditionKey": "prone", "on": "failed" }] }
+                    ]
+                  }]
+                }]""";
+
+        CharacterClass monk = baseClass("monk", "Монах", "Monk");
+        CharacterClass openHand = baseClass("warrior-of-the-open-hand-phb", "Воин Открытой ладони",
+                "Warrior of the Open Hand");
+        ClassFeature technique = feature("open-hand-technique", 3, "Техника Открытой ладони", "Приёмы.");
+        technique.setActiveEffects(List.of(objectMapper.readValue(openHandEffects, ActiveEffect[].class)));
+        openHand.setFeatures(List.of(technique));
+        monk.setSubclasses(List.of(openHand));
+
+        JsonNode exported = featureByKey(subclassByKey(json(monk), "warrior-of-the-open-hand").get("features"),
+                "open-hand-technique").get("activeEffects");
+
+        assertEquals(objectMapper.readTree(openHandEffects), exported);
+        JsonNode trigger = exported.get(0).get("triggers").get(0);
+        assertTrue(trigger.get("actions").isArray());
+        assertEquals(0, trigger.get("actions").size());
+        assertTrue(trigger.get("variants").get(2).get("save").get("dc").isInt());
+        assertEquals(0, trigger.get("variants").get(2).get("save").get("dc").asInt());
+    }
+
+    /**
+     * «Удар паладина»: «Божественная кара» выдана умением с {@code freeCastCounter} —
+     * поле уезжает в {@code featData.grantedSpells} умения, а ресурс, на который оно
+     * ссылается, — в счётчики класса с тем же ключом, без переименования.
+     */
+    @Test
+    void exportsDivineSmiteFreeCastCounterWithSameCounterKey() {
+        CharacterClass paladin = baseClass("paladin-phb", "Паладин", "Paladin");
+        ClassFeature paladinsSmite = feature("paladins-smite", 2, "Удар паладина",
+                "Раз в продолжительный отдых — «Божественная кара» без ячейки.");
+
+        GrantedSpellRef divineSmite = new GrantedSpellRef("divine-smite-phb", "Божественная кара", null);
+        divineSmite.setAlwaysPrepared(true);
+        divineSmite.setFreeCastCounter("paladins-smite");
+        SpellGrant grant = new SpellGrant();
+        grant.setSpells(List.of(divineSmite));
+        ClassMechanics mechanics = new ClassMechanics();
+        mechanics.setSpells(grant);
+        mechanics.setCounters(List.of(counter("paladins-smite", "1", null)));
+        paladinsSmite.setMechanics(mechanics);
+        paladin.setFeatures(List.of(paladinsSmite));
+
+        JsonNode json = json(paladin);
+        JsonNode feature = featureByKey(json.get("features"), "paladins-smite");
+        JsonNode granted = feature.get("featData").get("grantedSpells").get(0);
+
+        assertEquals("[\"divine-smite-phb\"]", feature.get("grantedSpells").toString());
+        assertEquals("Божественная кара", granted.get("name").asText());
+        assertEquals("divine-smite-phb", granted.get("spellId").asText());
+        assertTrue(granted.get("alwaysPrepared").asBoolean());
+        assertEquals("paladins-smite", granted.get("freeCastCounter").asText());
+
+        JsonNode counter = counterByKey(json.get("counters"), "paladins-smite");
+        assertEquals("paladins-smite", counter.get("featureKey").asText());
+        assertEquals(granted.get("freeCastCounter").asText(), counter.get("key").asText());
+    }
+
+    /** Без {@code freeCastCounter} заклинание накладывается только ячейками — поля нет вовсе. */
+    @Test
+    void omitsFreeCastCounterWhenNotSet() {
+        CharacterClass paladin = baseClass("paladin-phb", "Паладин", "Paladin");
+        ClassFeature feature = feature("paladins-smite", 2, "Удар паладина", "Кара.");
+        SpellGrant grant = new SpellGrant();
+        grant.setSpells(List.of(new GrantedSpellRef("divine-smite-phb", "Божественная кара", null)));
+        ClassMechanics mechanics = new ClassMechanics();
+        mechanics.setSpells(grant);
+        feature.setMechanics(mechanics);
+        paladin.setFeatures(List.of(feature));
+
+        JsonNode granted = featureByKey(json(paladin).get("features"), "paladins-smite")
+                .get("featData").get("grantedSpells").get(0);
+        assertFalse(granted.has("freeCastCounter"));
+    }
+
     /** Подкласс выгрузки по ключу. */
     private JsonNode subclassByKey(JsonNode json, String key) {
         for (JsonNode subclass : json.get("subclasses")) {
@@ -1821,6 +1929,33 @@ class VttgClassMapperTest {
         fighter.setSubclasses(List.of(first, second));
 
         assertEquals(List.of("gladiator-phb", "gladiator-phb-2"), subclassKeys(json(fighter)));
+    }
+
+    /**
+     * Подкласс, привязанный к классу дополнительной связью, выгружается внутри его записи
+     * наравне с собственными; скрытый привязанный подкласс — нет.
+     */
+    @Test
+    void exportsSubclassesLinkedByAdditionalParent() {
+        CharacterClass paladin = baseClass("paladin", "Паладин", "Paladin");
+
+        CharacterClass devotion = baseClass("oath-of-devotion", "Клятва преданности", "Oath of Devotion");
+        devotion.setFeatures(List.of(feature("sacred-weapon", 3, "Священное оружие", "Свет.")));
+
+        CharacterClass silverHand = baseClass("silver-hand", "Серебряная длань", "Silver Hand");
+        silverHand.setSource(source("WOW"));
+        silverHand.setFeatures(List.of(feature("light-of-silver", 3, "Свет серебра", "Свет.")));
+
+        CharacterClass hidden = baseClass("hidden-order", "Скрытый орден", "Hidden Order");
+        hidden.setHiddenEntity(true);
+
+        paladin.setSubclasses(List.of(devotion));
+        paladin.setLinkedSubclasses(Set.of(silverHand, hidden));
+
+        JsonNode json = json(paladin);
+        assertEquals(List.of("oath-of-devotion", "silver-hand"), subclassKeys(json));
+        assertEquals("silver-hand",
+                subclassByKey(json, "silver-hand").get("features").get(0).get("subclassKey").asText());
     }
 
     /** Ключи подклассов записи в порядке выгрузки — без ключей вложенных умений. */

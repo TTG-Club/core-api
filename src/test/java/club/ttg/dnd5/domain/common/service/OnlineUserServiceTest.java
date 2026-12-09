@@ -205,6 +205,62 @@ class OnlineUserServiceTest
         assertEquals(HttpStatus.BAD_GATEWAY, exception.getStatusCode());
     }
 
+    @Test
+    void downloadIsForwardedWithSiteIdAndToken() throws IOException
+    {
+        respond("/api/v1/online/downloads", 204, null);
+
+        service.download("vttg", "windows-x64", "exe", "1.0.13", "guest-uuid");
+
+        assertEquals("POST", receivedMethod.get());
+        assertEquals(TOKEN, receivedToken.get());
+
+        JsonNode body = objectMapper.readTree(receivedBody.get());
+        assertEquals("5e24", body.get("siteId").asText());
+        assertEquals("vttg", body.get("app").asText());
+        assertEquals("windows-x64", body.get("build").asText());
+        assertEquals("exe", body.get("format").asText());
+        assertEquals("1.0.13", body.get("version").asText());
+        assertEquals("guest-uuid", body.get("key").asText());
+    }
+
+    @Test
+    void downloadsAreReadFromOnlineService()
+    {
+        respond("/api/v1/online/downloads", 200, """
+                { "apps": [ { "app": "vttg", "total": 12,
+                  "files": [ { "build": "windows-x64", "format": "exe", "total": 12 } ],
+                  "versions": [ { "version": "1.0.13", "total": 12 } ],
+                  "periods": [ { "days": 1, "downloads": 3, "people": 2 } ] } ] }
+                """);
+
+        OnlineUserService.DownloadStatsResponse response = service.getDownloads();
+
+        assertEquals("GET", receivedMethod.get());
+        assertEquals(TOKEN, receivedToken.get());
+        assertEquals(
+                new OnlineUserService.DownloadStatsResponse(List.of(new OnlineUserService.AppDownloadStats(
+                        "vttg",
+                        12,
+                        List.of(new OnlineUserService.FileDownloads("windows-x64", "exe", 12)),
+                        List.of(new OnlineUserService.VersionDownloads("1.0.13", 12)),
+                        List.of(new OnlineUserService.DownloadPeriodStats(1, 3, 2))
+                ))),
+                response
+        );
+    }
+
+    @Test
+    void downloadsTurnOnlineServiceFailureIntoBadGateway()
+    {
+        respond("/api/v1/online/downloads", 500, null);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.getDownloads());
+
+        assertEquals(HttpStatus.BAD_GATEWAY, exception.getStatusCode());
+    }
+
     private void respond(String path, int status, String json)
     {
         server.createContext(path, exchange -> {

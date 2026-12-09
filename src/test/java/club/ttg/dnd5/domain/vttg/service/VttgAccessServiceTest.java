@@ -4,7 +4,6 @@ import club.ttg.dnd5.config.properties.InternalServiceProperties;
 import club.ttg.dnd5.domain.subscription.client.SubscriptionStatusClient;
 import club.ttg.dnd5.domain.user.model.Role;
 import club.ttg.dnd5.domain.user.model.User;
-import club.ttg.dnd5.exception.ApiException;
 import club.ttg.dnd5.security.InternalServiceTokenFilter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +17,6 @@ import org.springframework.web.client.RestClient;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -55,7 +53,7 @@ class VttgAccessServiceTest {
     @Test
     void adminWithoutActiveSubscriptionGetsSrdAutomation() {
         authenticate("admin", "ADMIN");
-        // роль даёт только ранний доступ: без подписки эффекты лишь у SRD, но не 403
+        // без подписки эффекты лишь у SRD
         expectStatus("admin", "{\"active\":false,\"registered\":false}");
 
         assertEquals(VttgAutomation.SRD, service.access().automation());
@@ -111,23 +109,24 @@ class VttgAccessServiceTest {
     }
 
     @Test
-    void userWithoutSubscriptionIsRejected() {
+    void userWithoutSubscriptionGetsSrdAutomation() {
         authenticate("user", "USER");
         expectStatus("user", "{\"active\":false,\"registered\":false}");
 
-        assertThrows(ApiException.class, service::access);
+        // скачивать компендиум может любой вошедший: без подписки эффекты лишь у SRD
+        assertEquals(VttgAutomation.SRD, service.access().automation());
         server.verify();
     }
 
     @Test
-    void subscriberServiceFailureIsFailClosedForNonRegisteredUser() {
+    void subscriberServiceFailureGivesUserSrdAutomation() {
         authenticate("user", "USER");
         server.expect(requestTo(BASE_URL + "/api/internal/subscriptions/user/status"))
                 .andExpect(method(GET))
                 .andRespond(withServerError());
 
-        // недоступность subscriber-service → active=false, registered=false → 403
-        assertThrows(ApiException.class, service::access);
+        // недоступность subscriber-service → подписки «нет» → эффекты лишь у SRD, но не отказ
+        assertEquals(VttgAutomation.SRD, service.access().automation());
         server.verify();
     }
 

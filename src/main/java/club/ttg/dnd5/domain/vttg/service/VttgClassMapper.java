@@ -367,15 +367,20 @@ public class VttgClassMapper {
         return StringUtils.hasText(counter.getName()) ? counter.getName() : counter.getKey();
     }
 
-    /** Дочерние классы источника без скрытых — тот же отбор, что и у {@link #subclasses}. */
+    /**
+     * Подклассы записи класса без скрытых — тот же отбор, что и у {@link #subclasses}:
+     * собственные и привязанные дополнительной связью. Подкласс из WoW, доступный классу
+     * из PHB, выгружается внутри записи каждого из них.
+     */
     private List<CharacterClass> subclassSource(CharacterClass characterClass) {
-        Collection<CharacterClass> children = characterClass.getSubclasses();
-        if (children == null) {
-            return List.of();
-        }
-        return children.stream()
+        Collection<CharacterClass> own = characterClass.getSubclasses();
+        Collection<CharacterClass> linked = characterClass.getLinkedSubclasses();
+        return Stream.concat(
+                        own == null ? Stream.empty() : own.stream(),
+                        linked == null ? Stream.empty() : linked.stream())
                 .filter(Objects::nonNull)
                 .filter(child -> !child.isHiddenEntity())
+                .distinct()
                 .toList();
     }
 

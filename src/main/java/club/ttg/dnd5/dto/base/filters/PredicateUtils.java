@@ -13,6 +13,8 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Утилитные методы для построения QueryDSL предикатов.
@@ -466,6 +468,24 @@ public class PredicateUtils
                                       final QueryFilter<String> filter,
                                       final String columnName)
     {
+        applyJsonbTimeFilter(builder, filter, columnName, List::of);
+    }
+
+    /**
+     * То же, что {@link #applyJsonbTimeFilter(BooleanBuilder, QueryFilter, String)}, но значение
+     * {@code "UNIT"} без числа совпадает со всеми единицами, которые назовёт
+     * {@code unitVariants}: отбор «бонусное действие» у заклинаний находит и «бонусное
+     * действие сразу после попадания». Значения с числом ({@code "VALUE_UNIT"}) сверяются как
+     * прежде — у таких единиц разновидностей нет.
+     *
+     * @param unitVariants единицы, которые подходят под единицу из значения фильтра; для
+     *                     единицы без разновидностей — список из неё самой
+     */
+    public void applyJsonbTimeFilter(final BooleanBuilder builder,
+                                      final QueryFilter<String> filter,
+                                      final String columnName,
+                                      final Function<String, List<String>> unitVariants)
+    {
         if (filter == null || !filter.isActive())
         {
             return;
@@ -474,7 +494,7 @@ public class PredicateUtils
         BooleanBuilder inner = new BooleanBuilder();
         for (String id : filter.getValues())
         {
-            String sql = buildTimePredicate(id, columnName);
+            String sql = buildTimePredicate(id, columnName, unitVariants);
             if (sql != null)
             {
                 inner.or(Expressions.booleanTemplate(sql));
@@ -501,18 +521,29 @@ public class PredicateUtils
     /**
      * Строит SQL-предикат для одного значения time-фильтра.
      *
-     * @param id     формат "UNIT" или "VALUE_UNIT"
-     * @param column имя JSONB-колонки
+     * @param id           формат "UNIT" или "VALUE_UNIT"
+     * @param column       имя JSONB-колонки
+     * @param unitVariants единицы, подходящие под единицу без числа
      */
-    private String buildTimePredicate(final String id, final String column)
+    private String buildTimePredicate(final String id, final String column,
+                                      final Function<String, List<String>> unitVariants)
     {
         String[] parts = id.split("_", 2);
 
         if (parts.length == 1)
         {
             // Только unit: "ACTION", "BONUS", "INSTANT"
-            return "exists (select 1 from jsonb_array_elements(%s) as elem where (elem->>'unit') = '%s')"
-                    .formatted(column, escapeSql(parts[0]));
+            List<String> units = unitVariants.apply(parts[0]);
+            if (units.size() == 1)
+            {
+                return "exists (select 1 from jsonb_array_elements(%s) as elem where (elem->>'unit') = '%s')"
+                        .formatted(column, escapeSql(units.getFirst()));
+            }
+            String quoted = units.stream()
+                    .map(unit -> "'" + escapeSql(unit) + "'")
+                    .collect(Collectors.joining(", "));
+            return "exists (select 1 from jsonb_array_elements(%s) as elem where (elem->>'unit') IN (%s))"
+                    .formatted(column, quoted);
         }
         else
         {

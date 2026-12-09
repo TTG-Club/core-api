@@ -12,6 +12,8 @@ import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
 import club.ttg.dnd5.domain.common.model.mechanics.MechanicChoice;
 import club.ttg.dnd5.domain.common.dictionary.SenseType;
 import club.ttg.dnd5.domain.common.model.mechanics.ProficiencyGrant;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceCounter;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceRecovery;
 import club.ttg.dnd5.domain.common.model.mechanics.SenseGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.SheetModifiers;
 import club.ttg.dnd5.domain.common.model.mechanics.SpellListExpansion;
@@ -461,6 +463,41 @@ class VttgSpeciesMapperTest {
         assertFalse(granted.get(1).has("requiredLevel"));
         assertEquals(3, granted.get(2).get("requiredLevel").asInt());
         assertEquals(5, granted.get(3).get("requiredLevel").asInt());
+    }
+
+    /**
+     * Заклинание умения вида «без ячейки за счёт ресурса»: {@code freeCastCounter} уезжает у
+     * заклинания умения тем же ключом, что у счётчика умения в {@code featData.counters}.
+     * Ссылка без поля его не получает.
+     */
+    @Test
+    void mapsFeatureGrantedSpellFreeCastCounterWithSameCounterKey() {
+        Species species = baseSpecies("eladrin", "Эладрин", "Eladrin");
+        SpeciesFeature feature = new SpeciesFeature(
+                "fey-step", "Фейский шаг", "Fey Step", "Телепортация.", null);
+        GrantedSpellRef mistyStep = new GrantedSpellRef("misty-step-phb", null, null);
+        mistyStep.setFreeCastCounter("fey-step");
+        feature.setGrantedSpells(List.of(mistyStep, new GrantedSpellRef("prestidigitation", null, null)));
+        ResourceCounter counter = new ResourceCounter();
+        counter.setKey("fey-step");
+        counter.setName("Фейский шаг");
+        counter.setMax("@prof");
+        counter.setRecovery(ResourceRecovery.LONG_REST);
+        SpeciesMechanics mechanics = new SpeciesMechanics();
+        mechanics.setCounters(List.of(counter));
+        feature.setMechanics(mechanics);
+        species.setFeatures(List.of(feature));
+
+        when(spellRepository.findAllShortByUrlIn(Set.of("misty-step-phb", "prestidigitation")))
+                .thenReturn(List.of(spell("misty-step-phb", "Туманный шаг"), spell("prestidigitation", "Фокусы")));
+
+        JsonNode exported = json(species).get("features").get(0);
+        JsonNode granted = exported.get("grantedSpells");
+
+        assertEquals("fey-step", granted.get(0).get("freeCastCounter").asText());
+        assertFalse(granted.get(1).has("freeCastCounter"));
+        assertEquals(granted.get(0).get("freeCastCounter").asText(),
+                exported.get("featData").get("counters").get(0).get("key").asText());
     }
 
     /** Ссылка на удалённое заклинание блок не роняет и не уезжает пустой записью. */

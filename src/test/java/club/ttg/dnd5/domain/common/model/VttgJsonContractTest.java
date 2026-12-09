@@ -10,7 +10,12 @@ import club.ttg.dnd5.domain.beastiary.rest.dto.ActionRequest;
 import club.ttg.dnd5.domain.common.dictionary.Ability;
 import club.ttg.dnd5.domain.common.dictionary.DamageType;
 import club.ttg.dnd5.domain.common.dictionary.RechargeType;
+import club.ttg.dnd5.domain.character_class.model.mechanics.ClassMechanics;
+import club.ttg.dnd5.domain.feat.model.mechanics.FeatMechanics;
+import club.ttg.dnd5.domain.species.model.SpeciesFeature;
+import club.ttg.dnd5.domain.spell.model.SpellCastingTime;
 import club.ttg.dnd5.domain.spell.model.SpellEffect;
+import club.ttg.dnd5.domain.spell.model.enums.CastingUnit;
 import club.ttg.dnd5.domain.spell.model.enums.AreaOfEffectType;
 import club.ttg.dnd5.domain.spell.model.enums.SpellSaveEffect;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -1370,5 +1375,127 @@ class VttgJsonContractTest {
         assertNull(effect.getAttackBonus());
         assertTrue(effect.getDamageParts().isEmpty());
         assertNull(effect.getAreaOfEffect().getType());
+    }
+
+    /**
+     * Варианты «на выбор» у срабатывания («Техника Открытой ладони»): у каждого варианта своя
+     * подпись, спасбросок и действия, у отметки {@code applyTag} — флаги, а у самого
+     * срабатывания пустой {@code actions: []}. Срабатывания лежат сырым JSON, поэтому всё
+     * переживает круг без единого отличия: пустой массив не выпадает и не становится
+     * {@code null}, а {@code dc: 0} («Сл источника») остаётся нулём.
+     */
+    @Test
+    void activeEffectKeepsTriggerVariants() throws Exception {
+        String json = """
+                {
+                  "name": "Техника Открытой ладони",
+                  "origin": "feature",
+                  "triggers": [{
+                    "id": "trigger_open_hand",
+                    "event": "attackRoll",
+                    "role": "attacker",
+                    "recipient": "other",
+                    "condition": "attack.landed === true && attack.flurry === true",
+                    "actions": [],
+                    "variants": [
+                      { "id": "addle", "label": "Спутать",
+                        "actions": [{ "type": "applyTag", "tag": "open-hand-addle",
+                                      "label": "Спутан: без провоцированных атак",
+                                      "flags": ["actions.noOpportunityAttack"] }] },
+                      { "id": "push", "label": "Оттолкнуть",
+                        "save": { "ability": "strength", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                        "actions": [{ "type": "move", "kind": "push", "distance": 15, "upTo": true,
+                                      "from": "subject", "on": "failed" }] },
+                      { "id": "topple", "label": "Сбить с ног",
+                        "save": { "ability": "dexterity", "dc": 0, "dcFormula": "8 + @prof + @mod.wis" },
+                        "actions": [{ "type": "applyCondition", "conditionKey": "prone", "on": "failed" }] }
+                    ]
+                  }]
+                }
+                """;
+
+        ActiveEffect effect = mapper.readValue(json, ActiveEffect.class);
+        JsonNode trigger = effect.getTriggers().getFirst();
+
+        assertTrue(trigger.get("actions").isArray());
+        assertEquals(0, trigger.get("actions").size());
+        assertEquals(3, trigger.get("variants").size());
+
+        String serialized = mapper.writeValueAsString(effect);
+        JsonNode written = mapper.readTree(serialized).get("triggers").get(0);
+        String authoredTriggers = mapper.writeValueAsString(mapper.readTree(json).get("triggers"));
+
+        // Байт-в-байт с присланным: порядок ключей, типы значений, пустой массив.
+        assertTrue(serialized.contains("\"triggers\":" + authoredTriggers));
+        assertTrue(written.get("actions").isArray());
+        assertEquals(0, written.get("actions").size());
+        JsonNode pushSave = written.get("variants").get(1).get("save");
+        assertTrue(pushSave.get("dc").isInt());
+        assertEquals(0, pushSave.get("dc").asInt());
+        assertEquals("actions.noOpportunityAttack",
+                written.get("variants").get(0).get("actions").get(0).get("flags").get(0).asText());
+    }
+
+    /**
+     * «Без ячейки за счёт ресурса» ({@code freeCastCounter}) у выданного заклинания: ссылка
+     * — типизированный класс, и без объявленного поля Jackson молча выбросил бы ключ при
+     * сохранении из мастерской. Проверено на всех формах, где ссылка лежит: механика черты
+     * и предыстории, механика класса и его умения, заклинания умения вида.
+     */
+    @Test
+    void grantedSpellRefKeepsFreeCastCounter() throws Exception {
+        String mechanicsJson = """
+                {
+                  "spells": {
+                    "spells": [
+                      { "url": "divine-smite-phb", "name": "Божественная кара", "alwaysPrepared": true,
+                        "freeCastCounter": "paladins-smite" },
+                      { "url": "bless-phb", "name": "Благословение" }
+                    ],
+                    "alwaysPrepared": true
+                  }
+                }
+                """;
+
+        FeatMechanics featMechanics = mapper.readValue(mechanicsJson, FeatMechanics.class);
+        ClassMechanics classMechanics = mapper.readValue(mechanicsJson, ClassMechanics.class);
+
+        assertEquals("paladins-smite",
+                featMechanics.getSpells().getSpells().getFirst().getFreeCastCounter());
+        assertNull(featMechanics.getSpells().getSpells().get(1).getFreeCastCounter());
+        assertEquals(mapper.readTree(mechanicsJson),
+                mapper.readTree(mapper.writeValueAsString(featMechanics)));
+        assertEquals(mapper.readTree(mechanicsJson),
+                mapper.readTree(mapper.writeValueAsString(classMechanics)));
+
+        String speciesFeatureJson = """
+                {
+                  "grantedSpells": [
+                    { "url": "misty-step-phb", "name": "Туманный шаг", "requiredLevel": 3,
+                      "freeCastCounter": "fey-step" }
+                  ]
+                }
+                """;
+
+        SpeciesFeature feature = mapper.readValue(speciesFeatureJson, SpeciesFeature.class);
+
+        assertEquals("fey-step", feature.getGrantedSpells().getFirst().getFreeCastCounter());
+        assertTrue(mapper.writeValueAsString(feature).contains("\"freeCastCounter\":\"fey-step\""));
+    }
+
+    /**
+     * Время накладывания кар паладина — своя единица: по ней VTTG предлагает наложить
+     * заклинание после попадания. Имя единицы переживает круг через JSONB как есть.
+     */
+    @Test
+    void spellCastingTimeKeepsBonusAfterHit() throws Exception {
+        String json = """
+                [{ "value": 1, "unit": "BONUS_AFTER_HIT" }]
+                """;
+
+        SpellCastingTime[] times = mapper.readValue(json, SpellCastingTime[].class);
+
+        assertEquals(CastingUnit.BONUS_AFTER_HIT, times[0].getUnit());
+        assertTrue(mapper.writeValueAsString(times).contains("\"unit\":\"BONUS_AFTER_HIT\""));
     }
 }

@@ -10,7 +10,11 @@ import club.ttg.dnd5.domain.background.model.BackgroundToolChoice;
 import club.ttg.dnd5.domain.common.model.EntityRef;
 import club.ttg.dnd5.domain.common.model.EquipmentItem;
 import club.ttg.dnd5.domain.common.model.EquipmentOption;
+import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
 import club.ttg.dnd5.domain.common.model.mechanics.ProficiencyGrant;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceCounter;
+import club.ttg.dnd5.domain.common.model.mechanics.ResourceRecovery;
+import club.ttg.dnd5.domain.common.model.mechanics.SpellGrant;
 import club.ttg.dnd5.domain.feat.model.mechanics.FeatMechanics;
 import club.ttg.dnd5.domain.feat.model.Feat;
 import club.ttg.dnd5.domain.feat.repository.FeatRepository;
@@ -345,6 +349,35 @@ class VttgBackgroundMapperTest {
 
         assertFalse(json.has("featData"));
         assertFalse(json.has("activeEffects"));
+    }
+
+    /**
+     * Заклинание предыстории «без ячейки за счёт ресурса»: {@code freeCastCounter} уезжает в
+     * {@code featData.grantedSpells} тем же ключом, что у счётчика в {@code featData.counters}.
+     */
+    @Test
+    void exportsGrantedSpellFreeCastCounterWithSameCounterKey() {
+        Background bg = baseBackground("acolyte", "Прислужник", "Acolyte");
+        GrantedSpellRef bless = new GrantedSpellRef("bless-phb", "Благословение", null);
+        bless.setFreeCastCounter("acolyte-bless");
+        SpellGrant grant = new SpellGrant();
+        grant.setSpells(List.of(bless));
+        ResourceCounter counter = new ResourceCounter();
+        counter.setKey("acolyte-bless");
+        counter.setName("Благословение без ячейки");
+        counter.setMax("1");
+        counter.setRecovery(ResourceRecovery.LONG_REST);
+        FeatMechanics mechanics = new FeatMechanics();
+        mechanics.setSpells(grant);
+        mechanics.setCounters(List.of(counter));
+        bg.setMechanics(mechanics);
+
+        JsonNode featData = json(bg).get("featData");
+        JsonNode granted = featData.get("grantedSpells").get(0);
+
+        assertEquals("bless-phb", granted.get("spellId").asText());
+        assertEquals("acolyte-bless", granted.get("freeCastCounter").asText());
+        assertEquals(granted.get("freeCastCounter").asText(), featData.get("counters").get(0).get("key").asText());
     }
 
     private JsonNode json(Background bg) {

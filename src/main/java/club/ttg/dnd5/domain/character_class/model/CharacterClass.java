@@ -16,6 +16,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
@@ -25,6 +27,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.Type;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -55,6 +58,24 @@ public class CharacterClass extends NamedEntity {
      */
     @OneToMany(mappedBy = "parent", fetch = FetchType.LAZY)
     private List<CharacterClass> subclasses;
+
+    /**
+     * Дополнительные классы подкласса, кроме основного {@link #parent}: подкласс из WoW
+     * доступен и своему классу из WoW, и классу из PHB. Канонический адрес, наследование
+     * полей по умолчанию и редактор по-прежнему опираются на {@link #parent}.
+     */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "class_subclass_link",
+            joinColumns = @JoinColumn(name = "subclass_url"),
+            inverseJoinColumns = @JoinColumn(name = "class_url"))
+    private Set<CharacterClass> additionalParents = new HashSet<>();
+
+    /**
+     * Чужие подклассы, привязанные к классу дополнительной связью, — обратная сторона
+     * {@link #additionalParents}. Собственные подклассы лежат в {@link #subclasses}.
+     */
+    @ManyToMany(mappedBy = "additionalParents", fetch = FetchType.LAZY)
+    private Set<CharacterClass> linkedSubclasses = new HashSet<>();
 
     /**
      * Кость хитов
