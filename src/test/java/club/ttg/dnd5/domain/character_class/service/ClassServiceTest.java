@@ -108,9 +108,13 @@ class ClassServiceTest {
             return response;
         });
 
-        List<String> urls = service.getSubclasses("paladin").stream().map(ClassShortResponse::getUrl).toList();
+        List<ClassShortResponse> subclasses = service.getSubclasses("paladin");
 
-        assertEquals(List.of("twice", "oath-of-devotion", "silver-hand"), urls);
+        assertEquals(List.of("twice", "oath-of-devotion", "silver-hand"),
+                subclasses.stream().map(ClassShortResponse::getUrl).toList());
+        // Свой подкласс, даже привязанный повторно, — свой: ссылка на него каноническая
+        assertEquals(List.of(false, false, true),
+                subclasses.stream().map(ClassShortResponse::isLinked).toList());
     }
 
     /** Подкласс выключенного источника не показывается и у класса, к которому привязан. */

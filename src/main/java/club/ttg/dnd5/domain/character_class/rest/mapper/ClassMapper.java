@@ -38,6 +38,8 @@ public interface ClassMapper
     @BaseMapping.BaseSourceMapping
     @BaseMapping.BaseShortResponseNameMapping
     @Mapping(target = "hasSubclasses", source = "subclasses", qualifiedByName = "hasSubclasses")
+    // Признак привязки знает только список подклассов класса, его ставит сервис
+    @Mapping(target = "linked", ignore = true)
     @Mapping(target = "image", source = ".", qualifiedByName = "toImageUrl")
     @Mapping(target = "imageFrame", source = ".", qualifiedByName = "toImageFrame")
     ClassShortResponse toShort(CharacterClass characterClass);
@@ -51,6 +53,8 @@ public interface ClassMapper
     @BaseMapping.BaseSourceMapping
     @BaseMapping.BaseShortResponseNameMapping
     @Mapping(target = "hasSubclasses", ignore = true)
+    // Признак привязки знает только список подклассов класса, его ставит сервис
+    @Mapping(target = "linked", ignore = true)
     @Mapping(target = "image", source = ".", qualifiedByName = "toImageUrl")
     @Mapping(target = "imageFrame", source = ".", qualifiedByName = "toImageFrame")
     ClassShortResponse toShortListItem(CharacterClass characterClass);
@@ -62,6 +66,8 @@ public interface ClassMapper
     @BaseMapping.BaseSourceMapping
     @BaseMapping.BaseShortResponseNameMapping
     @Mapping(target = "hasSubclasses", ignore = true)
+    // Признак привязки знает только список подклассов класса, его ставит сервис
+    @Mapping(target = "linked", ignore = true)
     @Mapping(target = "image", source = ".", qualifiedByName = "toListItemImageUrl")
     @Mapping(target = "imageFrame", source = ".", qualifiedByName = "toListItemImageFrame")
     ClassShortResponse toShortListItem(CharacterClassListItem characterClass);

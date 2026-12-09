@@ -221,7 +221,7 @@ public class ClassService {
 
         // Свои подклассы и чужие, привязанные к классу дополнительной связью: подкласс из
         // WoW виден и у класса из PHB, если источник WoW включён
-        return toShortList(Stream.concat(
+        List<ClassShortResponse> responses = toShortList(Stream.concat(
                         characterClass.getSubclasses().stream(),
                         characterClass.getLinkedSubclasses().stream())
                 .distinct()
@@ -234,6 +234,12 @@ public class ClassService {
                         .thenComparing(CharacterClass::getName)
                 )
                 .toList());
+        // Ссылка на привязанный подкласс несёт контекст класса, на свой — канонический адрес
+        Set<String> ownUrls = characterClass.getSubclasses().stream()
+                .map(CharacterClass::getUrl)
+                .collect(Collectors.toSet());
+        responses.forEach(response -> response.setLinked(!ownUrls.contains(response.getUrl())));
+        return responses;
     }
 
     /**
