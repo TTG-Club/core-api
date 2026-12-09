@@ -34,19 +34,23 @@ import club.ttg.dnd5.domain.common.rest.mapper.EquipmentMapping;
 import club.ttg.dnd5.domain.item.service.EquipmentNameResolver;
 import club.ttg.dnd5.domain.revision.model.RevisionOperation;
 import club.ttg.dnd5.domain.revision.service.EntityRevisionService;
+import club.ttg.dnd5.exception.ApiException;
 import club.ttg.dnd5.exception.EntityExistException;
 import club.ttg.dnd5.exception.EntityNotFoundException;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 
 import java.util.Map;
@@ -104,8 +108,10 @@ public class ClassService {
             throw new EntityExistException(String.format("Класс с url %s уже существует", request.getUrl()));
         }
 
+        Set<CharacterClass> additionalParents = resolveAdditionalParents(request);
         CharacterClass toSave = classMapper.toEntity(request, getSource(request.getSource()));
         toSave.setParentUrl(request.getParentUrl());
+        toSave.setAdditionalParents(additionalParents);
 
         if (request.getParentUrl() != null)
         {
@@ -130,6 +136,8 @@ public class ClassService {
         revisionService.record(REVISION_ENTITY_TYPE, saved.getUrl(), RevisionOperation.CREATE,
                 findFormByUrl(saved.getUrl()));
         ClassDetailedResponse response = classMapper.toDetailedResponse(saved);
+        response.setAvailableFor(availableFor(saved.getParentUrl() == null ? null : findByUrl(saved.getParentUrl()),
+                saved.getAdditionalParents()));
         fillCounterTableColumns(response, parentMechanics(saved));
         equipmentNameResolver.resolveNames(response.getStartingEquipment());
         return response;
@@ -147,23 +155,44 @@ public class ClassService {
     @Transactional
     public String update(String url, ClassRequest request) {
         CharacterClass existingClass = findByUrl(url);
+        Set<CharacterClass> additionalParents = resolveAdditionalParents(request);
+        Set<CharacterClass> previousParents = new HashSet<>(existingClass.getAdditionalParents());
 
         if (!existingClass.getUrl().equals(request.getUrl())) {
             if (exists(request.getUrl())) {
                 throw new EntityExistException(String.format("Класс с url %s уже существует", request.getUrl()));
             }
+            // Чужие подклассы, привязанные к классу, удаление строки унесло бы каскадом:
+            // запоминаем их и привязываем к записи под новым адресом
+            Set<CharacterClass> linkedSubclasses = new HashSet<>(existingClass.getLinkedSubclasses());
+            linkedSubclasses.forEach(subclass -> subclass.getAdditionalParents().remove(existingClass));
             classRepository.delete(existingClass);
             classRepository.flush();
             var saved = classMapper.toEntity(request, getSource(request.getSource()));
             saved.setParentUrl(request.getParentUrl());
-            classRepository.save(saved);
+            saved.setAdditionalParents(additionalParents);
+            CharacterClass renamed = classRepository.save(saved);
+            linkedSubclasses.forEach(subclass -> subclass.getAdditionalParents().add(renamed));
         } else {
             existingClass.setParentUrl(request.getParentUrl());
             classMapper.updateEntity(existingClass,
                     request,
                     getSource(request.getSource())
             );
+            if (!previousParents.equals(additionalParents)) {
+                existingClass.getAdditionalParents().clear();
+                existingClass.getAdditionalParents().addAll(additionalParents);
+                // Правка одной коллекции запись не пачкает, и выгрузка VTTG не узнала бы,
+                // что класс, получивший подкласс, надо отдать заново
+                existingClass.setUpdatedAt(Instant.now());
+            }
         }
+
+        // Класс, у которого подкласс отвязали, тоже изменился для выгрузки VTTG: подкласс
+        // из его записи пропал, а связи, по которой его нашёл бы запрос изменений, уже нет
+        previousParents.stream()
+                .filter(parent -> !additionalParents.contains(parent))
+                .forEach(parent -> parent.setUpdatedAt(Instant.now()));
 
         galleryRepository.deleteByUrlAndType(url, SectionType.CLASS);
 
@@ -181,6 +210,7 @@ public class ClassService {
                 .toList());
     }
 
+    @Transactional(readOnly = true)
     public List<ClassShortResponse> getSubclasses(String parentUrl) {
         CharacterClass characterClass = classRepository.findByUrl(parentUrl)
                 .orElseThrow(() -> new EntityNotFoundException("Класс не найден для URL:" + parentUrl));
@@ -189,8 +219,12 @@ public class ClassService {
             throw new EntityNotFoundException("Класс не найден для URL:" + parentUrl);
         }
 
-        return toShortList(characterClass.getSubclasses()
-                .stream()
+        // Свои подклассы и чужие, привязанные к классу дополнительной связью: подкласс из
+        // WoW виден и у класса из PHB, если источник WoW включён
+        List<ClassShortResponse> responses = toShortList(Stream.concat(
+                        characterClass.getSubclasses().stream(),
+                        characterClass.getLinkedSubclasses().stream())
+                .distinct()
                 // скрытые подклассы (мягкое удаление) в список не попадают — как и в общем списке
                 .filter(subclass -> !subclass.isHiddenEntity())
                 .filter(subclass -> sources.contains(subclass.getSource().getAcronym()))
@@ -200,6 +234,12 @@ public class ClassService {
                         .thenComparing(CharacterClass::getName)
                 )
                 .toList());
+        // Ссылка на привязанный подкласс несёт контекст класса, на свой — канонический адрес
+        Set<String> ownUrls = characterClass.getSubclasses().stream()
+                .map(CharacterClass::getUrl)
+                .collect(Collectors.toSet());
+        responses.forEach(response -> response.setLinked(!ownUrls.contains(response.getUrl())));
+        return responses;
     }
 
     /**
@@ -253,10 +293,29 @@ public class ClassService {
                 .toList();
     }
 
+    /**
+     * Деталь класса или подкласса.
+     *
+     * @param url      слаг записи.
+     * @param classUrl класс, в контексте которого показан подкласс: основной либо один из
+     *                 дополнительных. Из него подставляются недостающие поля и умения
+     *                 класса. Пусто, чужой класс или класс — основной контекст.
+     * @return деталь записи.
+     */
     @Transactional(readOnly = true)
-    public ClassDetailedResponse findDetailedByUrl(String url) {
+    public ClassDetailedResponse findDetailedByUrl(String url, String classUrl) {
         var charClass = findByUrl(url);
+        CharacterClass homeParent = charClass.getParent();
+        List<ClassShortResponse> availableFor = availableFor(homeParent, charClass.getAdditionalParents());
+        contextParent(charClass, classUrl).ifPresent(charClass::setParent);
         var response = classMapper.toDetailedResponse(charClass);
+        response.setAvailableFor(availableFor);
+        // Маппер смотрит только на собственные подклассы; класс, которому подклассы
+        // достались одной дополнительной связью, без этого выглядел бы пустым
+        if (homeParent == null && !response.isHasSubclasses()) {
+            response.setHasSubclasses(charClass.getLinkedSubclasses().stream()
+                    .anyMatch(subclass -> !subclass.isHiddenEntity()));
+        }
         fillResponseFieldsFromParentClass(charClass, response);
         resolveFeatureGrantedSpells(response);
         resolveFeatureSpellLists(response);
@@ -521,6 +580,88 @@ public class ClassService {
         }
     }
 
+    /**
+     * Дополнительные классы подкласса из запроса.
+     *
+     * <p>Основной класс среди них не хранится: он и так в {@code parent_url}. Дополнительный
+     * класс должен быть классом, а не подклассом, и не самой записью; дополнительные классы
+     * бывают только у подкласса.</p>
+     *
+     * @param request форма класса или подкласса.
+     * @return записи дополнительных классов; пустое множество — связей нет.
+     */
+    private Set<CharacterClass> resolveAdditionalParents(ClassRequest request) {
+        Set<String> urls = Optional.ofNullable(request.getAdditionalParentUrls())
+                .orElse(Set.of())
+                .stream()
+                .filter(StringUtils::hasText)
+                .filter(classUrl -> !classUrl.equals(request.getParentUrl()))
+                .collect(Collectors.toSet());
+
+        if (urls.isEmpty()) {
+            return new HashSet<>();
+        }
+        if (!StringUtils.hasText(request.getParentUrl())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "Дополнительные классы задаются только подклассу: укажите основной класс");
+        }
+
+        Set<CharacterClass> parents = new HashSet<>();
+        for (String classUrl : urls) {
+            if (classUrl.equals(request.getUrl())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Подкласс не может быть дополнительным классом сам себе");
+            }
+            CharacterClass parent = findByUrl(classUrl);
+            if (parent.getParentUrl() != null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        String.format("Дополнительным классом может быть только класс, а %s — подкласс", classUrl));
+            }
+            parents.add(parent);
+        }
+        return parents;
+    }
+
+    /**
+     * Класс, в контексте которого показывается подкласс, если он задан и подклассу доступен.
+     *
+     * <p>Связь {@code parent} у сущности только для чтения ({@code parent_url} пишет поле
+     * {@code parentUrl}), а транзакция чтения ничего не сбрасывает в базу — подмена родителя
+     * остаётся в рамках ответа.</p>
+     */
+    private Optional<CharacterClass> contextParent(CharacterClass characterClass, String classUrl) {
+        if (!StringUtils.hasText(classUrl) || characterClass.getParent() == null
+                || classUrl.equals(characterClass.getParent().getUrl())) {
+            return Optional.empty();
+        }
+        return characterClass.getAdditionalParents().stream()
+                .filter(parent -> classUrl.equals(parent.getUrl()))
+                .filter(parent -> !parent.isHiddenEntity())
+                .findFirst();
+    }
+
+    /**
+     * Все классы, которым доступен подкласс: основной первым, затем видимые дополнительные
+     * по имени. У класса — пустой список.
+     */
+    private List<ClassShortResponse> availableFor(CharacterClass homeParent, Collection<CharacterClass> additionalParents) {
+        if (homeParent == null) {
+            return List.of();
+        }
+        return Stream.concat(
+                        Stream.of(homeParent),
+                        Optional.ofNullable(additionalParents).orElse(Set.of()).stream()
+                                .filter(parent -> !parent.isHiddenEntity())
+                                .sorted(Comparator.comparing(CharacterClass::getName,
+                                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER))))
+                .map(parent -> {
+                    // Класс подкласса заведомо с подклассами: флаг не стоит запроса
+                    ClassShortResponse response = classMapper.toShortListItem(parent);
+                    response.setHasSubclasses(true);
+                    return response;
+                })
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public ClassDetailedResponse preview(ClassRequest request) {
         CharacterClass parent = Optional.ofNullable(request.getParentUrl())
@@ -532,7 +673,9 @@ public class ClassService {
                 .orElse(null);
         var entity = classMapper.toEntity(request, source);
         entity.setParent(parent);
+        entity.setAdditionalParents(resolveAdditionalParents(request));
         var response = classMapper.toDetailedResponse(entity);
+        response.setAvailableFor(availableFor(parent, entity.getAdditionalParents()));
         // Предпросмотр показывает то же, что и сохранённая запись: заклинания умений с
         // кругом и школой, а не одни ссылки
         resolveFeatureGrantedSpells(response);

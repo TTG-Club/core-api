@@ -1889,6 +1889,33 @@ class VttgClassMapperTest {
         assertEquals(List.of("gladiator-phb", "gladiator-phb-2"), subclassKeys(json(fighter)));
     }
 
+    /**
+     * Подкласс, привязанный к классу дополнительной связью, выгружается внутри его записи
+     * наравне с собственными; скрытый привязанный подкласс — нет.
+     */
+    @Test
+    void exportsSubclassesLinkedByAdditionalParent() {
+        CharacterClass paladin = baseClass("paladin", "Паладин", "Paladin");
+
+        CharacterClass devotion = baseClass("oath-of-devotion", "Клятва преданности", "Oath of Devotion");
+        devotion.setFeatures(List.of(feature("sacred-weapon", 3, "Священное оружие", "Свет.")));
+
+        CharacterClass silverHand = baseClass("silver-hand", "Серебряная длань", "Silver Hand");
+        silverHand.setSource(source("WOW"));
+        silverHand.setFeatures(List.of(feature("light-of-silver", 3, "Свет серебра", "Свет.")));
+
+        CharacterClass hidden = baseClass("hidden-order", "Скрытый орден", "Hidden Order");
+        hidden.setHiddenEntity(true);
+
+        paladin.setSubclasses(List.of(devotion));
+        paladin.setLinkedSubclasses(Set.of(silverHand, hidden));
+
+        JsonNode json = json(paladin);
+        assertEquals(List.of("oath-of-devotion", "silver-hand"), subclassKeys(json));
+        assertEquals("silver-hand",
+                subclassByKey(json, "silver-hand").get("features").get(0).get("subclassKey").asText());
+    }
+
     /** Ключи подклассов записи в порядке выгрузки — без ключей вложенных умений. */
     private List<String> subclassKeys(JsonNode json) {
         List<String> keys = new ArrayList<>();
