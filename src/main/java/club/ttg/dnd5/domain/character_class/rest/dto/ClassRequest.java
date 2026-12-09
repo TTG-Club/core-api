@@ -30,6 +30,13 @@ public class ClassRequest extends BaseRequest {
     @Schema(description = "URL родительского класса (если есть наследование)")
     private String parentUrl;
 
+    /**
+     * Дополнительные классы подкласса, кроме основного {@link #parentUrl}: подкласс из
+     * одного источника можно брать и классом из другого. Только у подкласса.
+     */
+    @Schema(description = "URL дополнительных классов, которым доступен подкласс, кроме основного")
+    private Set<String> additionalParentUrls;
+
     @Schema(description = "Кость хитов класса")
     private Dice hitDice;
 
