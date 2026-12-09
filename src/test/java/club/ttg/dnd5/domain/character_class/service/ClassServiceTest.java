@@ -10,6 +10,7 @@ import club.ttg.dnd5.domain.character_class.rest.dto.ClassShortResponse;
 import club.ttg.dnd5.domain.character_class.rest.mapper.ClassMapper;
 import club.ttg.dnd5.domain.common.repository.GalleryRepository;
 import club.ttg.dnd5.domain.common.rest.mapper.EquipmentMapping;
+import club.ttg.dnd5.domain.common.url.EntityUrlHistoryRegistry;
 import club.ttg.dnd5.domain.item.service.EquipmentNameResolver;
 import club.ttg.dnd5.domain.revision.service.EntityRevisionService;
 import club.ttg.dnd5.domain.source.service.SourceSavedFilterService;
@@ -18,6 +19,7 @@ import club.ttg.dnd5.domain.source.model.SourceCategory;
 import club.ttg.dnd5.domain.source.model.SourceOfficiality;
 import club.ttg.dnd5.domain.source.service.SourceService;
 import club.ttg.dnd5.exception.ApiException;
+import club.ttg.dnd5.exception.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -49,6 +51,7 @@ class ClassServiceTest {
     private final EquipmentNameResolver equipmentNameResolver = mock(EquipmentNameResolver.class);
     private final EquipmentMapping equipmentMapping = mock(EquipmentMapping.class);
     private final GrantedSpellResolver grantedSpellResolver = mock(GrantedSpellResolver.class);
+    private final EntityUrlHistoryRegistry urlHistory = mock(EntityUrlHistoryRegistry.class);
     private final ClassService service = new ClassService(
             classRepository,
             classMapper,
@@ -60,7 +63,8 @@ class ClassServiceTest {
             equipmentNameResolver,
             equipmentMapping,
             grantedSpellResolver,
-            mock(ClassListItemRepository.class)
+            mock(ClassListItemRepository.class),
+            urlHistory
     );
 
     @Test
@@ -183,7 +187,8 @@ class ClassServiceTest {
 
     /**
      * Подкласс в контексте дополнительного класса: родителем ответа становится он, в
-     * чужом классе — остаётся основной. Список классов подкласса — основной первым.
+     * основном — основной, по прежнему адресу класса — текущий, в чужом — 404. Список
+     * классов подкласса — основной первым.
      */
     @Test
     void detailUsesRequestedAdditionalClassAsContext() {
@@ -207,9 +212,13 @@ class ClassServiceTest {
 
         ClassDetailedResponse response = service.findDetailedByUrl("silver-hand", "paladin");
         silverHand.setParent(paladinWow);
-        service.findDetailedByUrl("silver-hand", "druid");
+        service.findDetailedByUrl("silver-hand", "paladin-wow");
+        silverHand.setParent(paladinWow);
+        when(urlHistory.currentUrl("classes", "paladin-old")).thenReturn(Optional.of("paladin"));
+        service.findDetailedByUrl("silver-hand", "paladin-old");
 
-        assertEquals(List.of("paladin", "paladin-wow"), mappedParents);
+        assertThrows(EntityNotFoundException.class, () -> service.findDetailedByUrl("silver-hand", "druid"));
+        assertEquals(List.of("paladin", "paladin-wow", "paladin"), mappedParents);
         assertEquals(List.of("paladin-wow", "paladin"),
                 response.getAvailableFor().stream().map(ClassShortResponse::getUrl).toList());
     }
