@@ -3,7 +3,10 @@ package club.ttg.dnd5.domain.vttg.rest.controller;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgChangesResponse;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgChangesStatus;
 import club.ttg.dnd5.domain.vttg.service.VttgAccessService;
+import club.ttg.dnd5.domain.vttg.service.VttgAutomation;
 import club.ttg.dnd5.domain.vttg.service.VttgChangesService;
+import club.ttg.dnd5.domain.vttg.service.VttgDownloadService;
+import club.ttg.dnd5.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ import java.util.Set;
 public class VttgController {
     private final VttgAccessService accessService;
     private final VttgChangesService changesService;
+    private final VttgDownloadService downloadService;
 
     @Operation(summary = "Проверить наличие изменений для VTTG (лёгкий индикатор)",
             description = "Возвращает число добавленных/изменённых/скрытых сущностей в окне (since, now]. "
@@ -47,6 +51,9 @@ public class VttgController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant since,
             @RequestParam(required = false) String srdVersion,
             @RequestParam(required = false) Set<String> types) {
-        return changesService.changes(since, srdVersion, types, accessService.access().automation());
+        VttgAutomation automation = accessService.access().automation();
+        // До вызова сервиса: полная выгрузка кэшируется, а скачивание из кэша тоже считается.
+        downloadService.record(SecurityUtils.getUser().getUsername(), since, automation);
+        return changesService.changes(since, srdVersion, types, automation);
     }
 }

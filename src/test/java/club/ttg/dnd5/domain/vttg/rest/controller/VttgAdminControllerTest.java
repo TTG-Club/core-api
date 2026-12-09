@@ -7,6 +7,7 @@ import club.ttg.dnd5.domain.vttg.rest.dto.VttgRebuildStatus;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgRebuildStatus.State;
 import club.ttg.dnd5.domain.vttg.service.VttgCompendiumRebuildService;
 import club.ttg.dnd5.domain.vttg.service.VttgCompendiumVersionService;
+import club.ttg.dnd5.domain.vttg.service.VttgDownloadService;
 import club.ttg.dnd5.exception.ApiException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +31,8 @@ class VttgAdminControllerTest {
 
     private final VttgCompendiumVersionService versionService = mock(VttgCompendiumVersionService.class);
     private final VttgCompendiumRebuildService rebuildService = mock(VttgCompendiumRebuildService.class);
-    private final VttgAdminController controller = new VttgAdminController(versionService, rebuildService);
+    private final VttgDownloadService downloadService = mock(VttgDownloadService.class);
+    private final VttgAdminController controller = new VttgAdminController(versionService, rebuildService, downloadService);
 
     @BeforeEach
     void signInAsAdmin() {
