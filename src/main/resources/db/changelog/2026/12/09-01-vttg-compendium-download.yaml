@@ -1,0 +1,10 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-09-01-vttg-compendium-download
+      author: peterkogit
+      changes:
+        # Журнал скачиваний компендиума VTTG (GET /api/v2/vttg/changes): кто, когда, полная
+        # выгрузка или обновление, с подпиской или без. Статистика — /api/v2/vttg/admin/downloads.
+        - sqlFile:
+            path: sql/09-01-vttg-compendium-download.sql
+            relativeToChangelogFile: true
