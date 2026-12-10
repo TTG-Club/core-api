@@ -4,6 +4,7 @@ import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.spell.model.Spell;
 import club.ttg.dnd5.domain.spell.model.SpellEffect;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgDamagePart;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -46,6 +47,9 @@ public class VttgSpellMechanicsExtractor {
     );
     private static final Map<String, Pattern> TEXT_DAMAGE_TYPES = textDamageTypes();
     private static final Set<String> DAMAGE_PART_TARGETS = Set.of("selected", "self", "choose");
+    /** Ключи изменений VTTG — прибавка к урону своих атак и заклинаний. */
+    private static final Set<String> DAMAGE_BONUS_KEYS = Set.of(
+            "damage.melee", "damage.ranged", "damage.spell", "damage.weapon", "damage.all");
     private static final String DEFAULT_DAMAGE_PART_TARGET = "selected";
     /**
      * Legacy-теги цели, которые редактор писал прямо в формулу до появления
@@ -169,13 +173,60 @@ public class VttgSpellMechanicsExtractor {
      * добавила бы его второй раз — уже без спасброска. Форма сайта пустой список
      * формул не сохраняет (пишет {@code null}), поэтому одного
      * {@link #damageCleared(SpellEffect)} тут мало.
+     * <p>
+     * Урон эффекта бывает не только «при наложении», и кости в описании тогда
+     * тоже принадлежат эффекту, а не касту: прибавка к урону своих атак
+     * ({@code damage.melee} у Метки охотника, Сглаза, Божественного
+     * благоволения), урон срабатывания (фантом Воображаемой силы, успешный
+     * спасбросок Запечатывания магии) и повторяющийся урон (лозы Опутывающего
+     * удара). Догадка по тексту бросила бы его ещё и при касте.
      */
     private boolean damageInActiveEffects(Spell spell) {
         List<ActiveEffect> effects = spell.getActiveEffects();
         return effects != null && effects.stream()
                 .filter(Objects::nonNull)
                 .filter(activeEffect -> !Boolean.TRUE.equals(activeEffect.getDisabled()))
-                .anyMatch(activeEffect -> hasValues(activeEffect.getDamageParts()));
+                .anyMatch(this::carriesDamage);
+    }
+
+    private boolean carriesDamage(ActiveEffect effect) {
+        return hasValues(effect.getDamageParts())
+                || (effect.getRecurringDamage() != null && hasValues(effect.getRecurringDamage().getDamageParts()))
+                || hasDamageBonus(effect.getChanges())
+                || (effect.getStages() != null && effect.getStages().stream()
+                        .filter(Objects::nonNull)
+                        .anyMatch(stage -> hasDamageBonus(stage.getChanges())))
+                || hasDamageTrigger(effect.getTriggers());
+    }
+
+    private boolean hasDamageBonus(List<ActiveEffect.Change> changes) {
+        return changes != null && changes.stream()
+                .filter(Objects::nonNull)
+                .anyMatch(change -> DAMAGE_BONUS_KEYS.contains(change.getKey()));
+    }
+
+    /**
+     * Срабатывания хранятся сырым JSON: урон — действие {@code type: damage} с
+     * непустыми {@code parts} (лечение VTTG тоже выражает им же, через {@code @heal}).
+     */
+    private boolean hasDamageTrigger(List<JsonNode> triggers) {
+        if (triggers == null) {
+            return false;
+        }
+        for (JsonNode trigger : triggers) {
+            JsonNode actions = trigger == null ? null : trigger.get("actions");
+            if (actions == null || !actions.isArray()) {
+                continue;
+            }
+            for (JsonNode action : actions) {
+                JsonNode parts = action.get("parts");
+                if ("damage".equals(action.path("type").asText(null))
+                        && parts != null && parts.isArray() && !parts.isEmpty()) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private String structuredDamageType(List<String> formulas) {

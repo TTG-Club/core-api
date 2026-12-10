@@ -31,6 +31,7 @@ import club.ttg.dnd5.domain.common.model.SectionType;
 import club.ttg.dnd5.domain.common.repository.GalleryRepository;
 import club.ttg.dnd5.domain.common.rest.dto.SourceRequest;
 import club.ttg.dnd5.domain.common.rest.mapper.EquipmentMapping;
+import club.ttg.dnd5.domain.common.url.EntityUrlHistoryRegistry;
 import club.ttg.dnd5.domain.item.service.EquipmentNameResolver;
 import club.ttg.dnd5.domain.revision.model.RevisionOperation;
 import club.ttg.dnd5.domain.revision.service.EntityRevisionService;
@@ -65,6 +66,9 @@ public class ClassService {
 
     public static final String REVISION_ENTITY_TYPE = "class";
 
+    /** Раздел классов в истории адресов. */
+    private static final String CLASSES_SECTION = "classes";
+
     private final ClassRepository classRepository;
     private final ClassMapper classMapper;
     private final ClassQueryDslSearchService classQueryDslSearchService;
@@ -76,6 +80,7 @@ public class ClassService {
     private final EquipmentMapping equipmentMapping;
     private final GrantedSpellResolver grantedSpellResolver;
     private final ClassListItemRepository classListItemRepository;
+    private final EntityUrlHistoryRegistry urlHistory;
 
     public List<ClassShortResponse> search(ClassQueryRequest request) {
         var predicate = ClassPredicateBuilder.build(request);
@@ -299,7 +304,7 @@ public class ClassService {
      * @param url      слаг записи.
      * @param classUrl класс, в контексте которого показан подкласс: основной либо один из
      *                 дополнительных. Из него подставляются недостающие поля и умения
-     *                 класса. Пусто, чужой класс или класс — основной контекст.
+     *                 класса. Пусто — основной класс; класс, которому подкласс недоступен, — 404.
      * @return деталь записи.
      */
     @Transactional(readOnly = true)
@@ -622,21 +627,32 @@ public class ClassService {
     }
 
     /**
-     * Класс, в контексте которого показывается подкласс, если он задан и подклассу доступен.
+     * Дополнительный класс, в контексте которого показывается подкласс.
+     *
+     * <p>Пусто, если контекст не задан или это основной класс. Класс, которому подкласс
+     * недоступен (или запись — не подкласс), — 404: адрес сайта
+     * {@code /classes/{класс}/{подкласс}} с чужим классом не существует. Прежний адрес
+     * класса приводится к текущему.</p>
      *
      * <p>Связь {@code parent} у сущности только для чтения ({@code parent_url} пишет поле
      * {@code parentUrl}), а транзакция чтения ничего не сбрасывает в базу — подмена родителя
      * остаётся в рамках ответа.</p>
      */
     private Optional<CharacterClass> contextParent(CharacterClass characterClass, String classUrl) {
-        if (!StringUtils.hasText(classUrl) || characterClass.getParent() == null
-                || classUrl.equals(characterClass.getParent().getUrl())) {
+        if (!StringUtils.hasText(classUrl)) {
             return Optional.empty();
         }
-        return characterClass.getAdditionalParents().stream()
-                .filter(parent -> classUrl.equals(parent.getUrl()))
-                .filter(parent -> !parent.isHiddenEntity())
-                .findFirst();
+        String contextUrl = urlHistory.currentUrl(CLASSES_SECTION, classUrl).orElse(classUrl);
+        if (characterClass.getParent() != null && contextUrl.equals(characterClass.getParent().getUrl())) {
+            return Optional.empty();
+        }
+        CharacterClass parent = Optional.ofNullable(characterClass.getAdditionalParents()).orElse(Set.of()).stream()
+                .filter(candidate -> contextUrl.equals(candidate.getUrl()))
+                .filter(candidate -> !candidate.isHiddenEntity())
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException(String.format(
+                        "Подкласс %s недоступен классу %s", characterClass.getUrl(), classUrl)));
+        return Optional.of(parent);
     }
 
     /**
