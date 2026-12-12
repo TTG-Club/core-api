@@ -179,7 +179,7 @@ public class VttgCharacterSheetService {
                 classes,
                 // Встроенная картинка (data:) весит сотни килобайт — в списке ей не место.
                 avatarUrl != null && avatarUrl.startsWith("http") ? avatarUrl : null,
-                sheet.getUpdatedAt(), access);
+                sheet.getVersion(), sheet.getUpdatedAt(), access);
     }
 
     /**

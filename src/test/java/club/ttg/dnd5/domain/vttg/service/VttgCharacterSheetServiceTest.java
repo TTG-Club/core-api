@@ -158,6 +158,7 @@ class VttgCharacterSheetServiceTest {
                 new VttgCharacterSheetSummary.ClassLevel("Жрец", null, 1)), first.classes());
         assertEquals("https://img.ttg.club/a.webp", first.avatarUrl());
         assertEquals(Access.OWNER, first.access());
+        assertEquals(3, first.version());
         VttgCharacterSheetSummary second = result.get(1);
         assertNull(second.level());
         assertNull(second.species());

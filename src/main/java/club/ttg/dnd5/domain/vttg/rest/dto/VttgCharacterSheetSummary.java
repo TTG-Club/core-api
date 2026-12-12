@@ -16,11 +16,14 @@ import java.util.UUID;
  * @param species   название вида; null — вид не выбран
  * @param classes   классы с уровнями, основной первым
  * @param avatarUrl адрес портрета; null — портрета нет или он встроен в документ
+ * @param version   версия листа — растёт с каждым сохранением; по ней модуль видит, что лист
+ *                  изменился после импорта
  * @param updatedAt когда лист сохраняли последний раз
  * @param access    почему лист в списке: свой, с правом редактирования или присланный ссылкой
  */
 public record VttgCharacterSheetSummary(UUID id, String name, Integer level, String species,
-                                        List<ClassLevel> classes, String avatarUrl, Instant updatedAt,
+                                        List<ClassLevel> classes, String avatarUrl, long version,
+                                        Instant updatedAt,
                                         Access access) {
 
     /**

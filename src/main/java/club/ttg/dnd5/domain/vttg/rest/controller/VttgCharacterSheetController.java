@@ -31,7 +31,7 @@ public class VttgCharacterSheetController {
     @Operation(summary = "Листы персонажа для выбора в VTTG",
             description = "Свои активные листы, затем чужие, сохранённые по живой ссылке «поделиться» "
                     + "(в том числе с правом редактирования): название, уровень, вид, классы, портрет, "
-                    + "дата сохранения и вид доступа (owner / editor / shared) — без документа листа.")
+                    + "версия и дата сохранения и вид доступа (owner / editor / shared) — без документа листа.")
     @GetMapping
     public List<VttgCharacterSheetSummary> findMine() {
         return characterSheetService.findMine();
