@@ -2,13 +2,10 @@ package club.ttg.dnd5.domain.vttg.rest.controller;
 
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgChangesResponse;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgChangesStatus;
-import club.ttg.dnd5.domain.vttg.rest.dto.VttgInventoryItem;
 import club.ttg.dnd5.domain.vttg.service.VttgAccessService;
 import club.ttg.dnd5.domain.vttg.service.VttgAutomation;
 import club.ttg.dnd5.domain.vttg.service.VttgChangesService;
 import club.ttg.dnd5.domain.vttg.service.VttgDownloadService;
-import club.ttg.dnd5.domain.vttg.service.VttgItemLookupService;
-import club.ttg.dnd5.domain.vttg.service.VttgSpellLookupService;
 import club.ttg.dnd5.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Set;
 
 @Tag(name = "VTTG", description = "Экспорт контента TTG Club в модули VTTG")
@@ -33,8 +29,6 @@ public class VttgController {
     private final VttgAccessService accessService;
     private final VttgChangesService changesService;
     private final VttgDownloadService downloadService;
-    private final VttgSpellLookupService spellLookupService;
-    private final VttgItemLookupService itemLookupService;
 
     @Operation(summary = "Проверить наличие изменений для VTTG (лёгкий индикатор)",
             description = "Возвращает число добавленных/изменённых/скрытых сущностей в окне (since, now]. "
@@ -61,28 +55,5 @@ public class VttgController {
         // До вызова сервиса: полная выгрузка кэшируется, а скачивание из кэша тоже считается.
         downloadService.record(SecurityUtils.getUser().getUsername(), since, automation);
         return changesService.changes(since, srdVersion, types, automation);
-    }
-
-    @Operation(summary = "Заклинания по ссылкам в форме VTTG",
-            description = "Для экспорта листа персонажа: заклинания листа целиком, в той же форме, что у "
-                    + "компендиума VTTG, в порядке запроса. Скрытые и несуществующие пропускаются. "
-                    + "Без действующей подписки у заклинаний вне SRD вырезаны активные эффекты. "
-                    + "Скачиванием компендиума не считается.")
-    @GetMapping("/spells")
-    public List<Object> getSpells(@RequestParam(name = "url", required = false) List<String> urls) {
-        return spellLookupService.findByUrls(urls, accessService.access().automation());
-    }
-
-    @Operation(summary = "Предметы и магические предметы по ссылкам в форме VTTG",
-            description = "Для экспорта листа персонажа: предметы листа целиком, в той же форме, что у "
-                    + "компендиума VTTG. Ссылки обычных предметов — в item, магических — в magicItem; "
-                    + "ответ — сначала обычные, потом магические, в порядке запроса. Скрытые и "
-                    + "несуществующие пропускаются. Без действующей подписки у записей вне SRD "
-                    + "вырезаны активные эффекты. Скачиванием компендиума не считается.")
-    @GetMapping("/items")
-    public List<VttgInventoryItem> getItems(
-            @RequestParam(name = "item", required = false) List<String> itemUrls,
-            @RequestParam(name = "magicItem", required = false) List<String> magicItemUrls) {
-        return itemLookupService.findByUrls(itemUrls, magicItemUrls, accessService.access().automation());
     }
 }
