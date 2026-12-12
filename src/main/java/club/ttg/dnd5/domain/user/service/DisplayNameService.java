@@ -6,6 +6,7 @@ import club.ttg.dnd5.domain.user.repository.UserDisplayNameRepository;
 import club.ttg.dnd5.domain.user.rest.dto.AvatarResponse;
 import club.ttg.dnd5.domain.user.rest.dto.DisplayNameByLoginResponse;
 import club.ttg.dnd5.domain.user.rest.dto.DisplayNameByUserIdResponse;
+import club.ttg.dnd5.exception.EntityNotFoundException;
 import club.ttg.dnd5.domain.user.rest.dto.DisplayNameResponse;
 import club.ttg.dnd5.exception.ApiException;
 import club.ttg.dnd5.security.SecurityUtils;
@@ -196,6 +197,28 @@ public class DisplayNameService {
                 .map(entity -> new DisplayNameByUserIdResponse(
                         entity.getUserId(), entity.getDisplayName(), entity.getAvatarUrl()))
                 .toList();
+    }
+
+    /**
+     * Находит пользователя по нику — точному отображаемому имени, а если такого
+     * нет, по логину (оба регистронезависимо). Нужен мастеру каталога игр, чтобы
+     * позвать игрока по нику: find-game-api знает только идентификаторы.
+     *
+     * Ищется ровно одно совпадение, без подсказок по подстроке: иначе запрос стал
+     * бы способом перебирать пользователей сайта. Логин наружу не отдаётся.
+     *
+     * @throws EntityNotFoundException пользователь не найден
+     */
+    public DisplayNameByUserIdResponse findByNickname(String nickname) {
+        String normalized = nickname == null ? "" : nickname.strip();
+        if (normalized.isEmpty()) {
+            throw new EntityNotFoundException("Пользователь с таким ником не найден");
+        }
+        return repository.findFirstByDisplayNameIgnoreCase(normalized)
+                .or(() -> repository.findFirstByUsernameIgnoreCase(normalized))
+                .map(entity -> new DisplayNameByUserIdResponse(
+                        entity.getUserId(), entity.getDisplayName(), entity.getAvatarUrl()))
+                .orElseThrow(() -> new EntityNotFoundException("Пользователь с таким ником не найден"));
     }
 
     /**

@@ -83,6 +83,14 @@ public class UserController {
         return displayNameService.resolveByUserIds(request.userIds());
     }
 
+    @Secured("USER")
+    @Operation(summary = "Пользователь по нику: точному отображаемому имени или логину",
+            description = "Нужен, чтобы позвать игрока в игру по нику. 404, если такого пользователя нет")
+    @GetMapping("/display-names/lookup")
+    public DisplayNameByUserIdResponse findByNickname(@RequestParam String nickname) {
+        return displayNameService.findByNickname(nickname);
+    }
+
     @Secured("ADMIN")
     @Operation(summary = "Поиск пользователей по отображаемому имени (подсказки в админке)")
     @GetMapping("/display-names/search")

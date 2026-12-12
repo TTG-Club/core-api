@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -26,6 +27,12 @@ public interface UserDisplayNameRepository extends JpaRepository<UserDisplayName
      */
     @Query("SELECT u FROM UserDisplayName u WHERE lower(u.username) IN :usernames")
     List<UserDisplayName> findAllByUsernameLowerIn(@Param("usernames") Collection<String> usernames);
+
+    /** Пользователь с ровно таким отображаемым именем (регистронезависимо): имя уникально. */
+    Optional<UserDisplayName> findFirstByDisplayNameIgnoreCase(String displayName);
+
+    /** Пользователь с ровно таким логином (регистронезависимо). */
+    Optional<UserDisplayName> findFirstByUsernameIgnoreCase(String username);
 
     /**
      * Поиск по отображаемому имени (подстрока, регистронезависимо) — для подсказок
