@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,6 +69,13 @@ public class VttgCharacterSheetService {
     private final VttgSpellLookupService spellLookupService;
     private final VttgItemLookupService itemLookupService;
     private final ObjectMapper objectMapper;
+
+    /**
+     * Адрес сайта: портрет листа лежит на нём относительным путём ({@code /s3/...}), а VTTG
+     * открывает его со своего адреса и должен получить полную ссылку.
+     */
+    @Value("${app.url:https://ttg.club}")
+    String appUrl = "https://ttg.club";
 
     /**
      * Листы, которые пользователь может импортировать: сначала свои, новые первыми, затем чужие в
@@ -125,9 +133,10 @@ public class VttgCharacterSheetService {
                 inventoryUrls(data, false), inventoryUrls(data, true), automation);
         boolean full = automation == VttgAutomation.FULL;
 
+        JsonNode document = full ? data : withoutNonSrdItemMechanics(data, items);
+
         return new VttgCharacterSheet(sheet.getId(), sheet.getName(), sheet.getVersion(),
-                sheet.getUpdatedAt(), full, full ? data : withoutNonSrdItemMechanics(data, items),
-                spells, items);
+                sheet.getUpdatedAt(), full, withAbsoluteAvatar(document), spells, items);
     }
 
     /**
@@ -172,7 +181,7 @@ public class VttgCharacterSheetService {
                         entry.path("level").asInt(0)))
                 .filter(entry -> entry.name() != null)
                 .toList();
-        String avatarUrl = text(data.path("avatarUrl"));
+        String avatarUrl = absoluteAvatarUrl(text(data.path("avatarUrl")));
 
         return new VttgCharacterSheetSummary(sheet.getId(), sheet.getName(),
                 level.isNumber() ? level.asInt() : null, text(data.path("species").path("name")),
@@ -180,6 +189,45 @@ public class VttgCharacterSheetService {
                 // Встроенная картинка (data:) весит сотни килобайт — в списке ей не место.
                 avatarUrl != null && avatarUrl.startsWith("http") ? avatarUrl : null,
                 sheet.getVersion(), sheet.getUpdatedAt(), access);
+    }
+
+    /**
+     * Полная ссылка на портрет листа. Путь сайта ({@code /s3/...}) дополняется адресом сайта,
+     * полная ссылка и встроенная картинка ({@code data:}) остаются как есть, всё прочее
+     * (пустое значение, путь без ведущей косой черты) — {@code null}: открыть его не с чего.
+     */
+    String absoluteAvatarUrl(String avatarUrl) {
+        if (avatarUrl == null || avatarUrl.isBlank()) {
+            return null;
+        }
+        if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://")
+                || avatarUrl.startsWith("data:")) {
+            return avatarUrl;
+        }
+        if (avatarUrl.startsWith("/") && !avatarUrl.startsWith("//")) {
+            String site = appUrl.endsWith("/") ? appUrl.substring(0, appUrl.length() - 1) : appUrl;
+            return site + avatarUrl;
+        }
+        return null;
+    }
+
+    /**
+     * Документ листа с полной ссылкой на портрет. Если ссылка уже полная, отдаётся тот же
+     * документ; иначе — копия, исходный документ не меняется.
+     */
+    JsonNode withAbsoluteAvatar(JsonNode data) {
+        String avatarUrl = text(data.path("avatarUrl"));
+        String absolute = absoluteAvatarUrl(avatarUrl);
+        if (Objects.equals(avatarUrl, absolute) || !(data instanceof ObjectNode)) {
+            return data;
+        }
+        ObjectNode copy = (ObjectNode) data.deepCopy();
+        if (absolute == null) {
+            copy.putNull("avatarUrl");
+        } else {
+            copy.put("avatarUrl", absolute);
+        }
+        return copy;
     }
 
     /**
