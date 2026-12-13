@@ -167,6 +167,34 @@ class VttgCharacterSheetServiceTest {
     }
 
     /**
+     * Портрет, загруженный на сайт, лежит в листе путём сайта: и список, и лист отдают его полной
+     * ссылкой — VTTG открывает его со своего адреса. Исходный документ не меняется.
+     */
+    @Test
+    void resolvesSitePathAvatarToAbsoluteUrl() throws Exception {
+        service.appUrl = "https://dev.ttg.club/";
+        CharacterSheet sheet = ownSheet(objectMapper.readTree(
+                "{\"avatarUrl\": \"/s3/character-sheets/user/marta.webp\"}"));
+        when(sheetRepository.findAllByUserIdAndDeletedFalseOrderByCreatedAtDesc(user.getUuid()))
+                .thenReturn(List.of(sheet));
+
+        String expected = "https://dev.ttg.club/s3/character-sheets/user/marta.webp";
+        assertEquals(expected, service.findMine().get(0).avatarUrl());
+        assertEquals(expected, service.findById(sheet.getId(), VttgAutomation.FULL)
+                .sheet().path("avatarUrl").asText());
+        assertEquals("/s3/character-sheets/user/marta.webp", sheet.getData().path("avatarUrl").asText());
+    }
+
+    /** Путь, который не открыть ни с какого адреса, не отдаётся вовсе; встроенная картинка — как есть. */
+    @Test
+    void dropsUnresolvableAvatarPath() {
+        assertNull(service.absoluteAvatarUrl("marta.webp"));
+        assertNull(service.absoluteAvatarUrl("//evil.example/a.webp"));
+        assertNull(service.absoluteAvatarUrl(" "));
+        assertEquals("data:image/png;base64,AAAA", service.absoluteAvatarUrl("data:image/png;base64,AAAA"));
+    }
+
+    /**
      * Присланные листы идут после своих: с правом редактирования и только на чтение. Отозванная
      * или перевыпущенная ссылка и удалённый лист в список не попадают.
      */
