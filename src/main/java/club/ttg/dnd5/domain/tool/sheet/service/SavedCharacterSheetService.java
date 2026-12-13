@@ -40,7 +40,6 @@ public class SavedCharacterSheetService {
     private static final String HEALTH_MISSING_MESSAGE = "В листе персонажа нет блока хитов";
     private static final String HEALTH_FIELD = "health";
     private static final String CURRENT_FIELD = "current";
-    private static final String MAX_FIELD = "max";
     private static final String TEMPORARY_FIELD = "temporary";
 
     private final SavedCharacterSheetRepository savedRepository;
@@ -128,8 +127,10 @@ public class SavedCharacterSheetService {
     /**
      * Копия документа с новыми текущими (и, если прислано, временными) хитами. Именно копия:
      * {@link JsonNode} изменяемый, и правка «на месте» осталась бы для грязной проверки Hibernate
-     * тем же значением. Текущие хиты зажимаются максимумом самого листа — трекер о правках листа
-     * не знает и может прислать устаревшее.
+     * тем же значением. Текущие хиты зажимаются только снизу: записанный {@code health.max} — не
+     * итоговый максимум листа (тот считает фронт с Телосложением под эффектами и прибавками
+     * предметов), и обрезка по нему отнимала бы хиты, которые лист показывает. Сверху значение
+     * ограничивает максимум участника в трекере, взятый из того же итогового расчёта.
      * Временные хиты максимумом не зажимаются: по правилам они ему не подчиняются.
      * Формат документа сервер по-прежнему не разбирает: читаются только хиты, которые он и пишет.
      */
@@ -139,8 +140,7 @@ public class SavedCharacterSheetService {
                 || !(sheetDocument.get(HEALTH_FIELD) instanceof ObjectNode health)) {
             throw new ApiException(HttpStatus.BAD_REQUEST, HEALTH_MISSING_MESSAGE);
         }
-        int max = health.path(MAX_FIELD).asInt(0);
-        health.put(CURRENT_FIELD, max > 0 ? Math.clamp(current, 0, max) : Math.max(0, current));
+        health.put(CURRENT_FIELD, Math.max(0, current));
         if (temporary != null) {
             health.put(TEMPORARY_FIELD, Math.max(0, temporary));
         }
