@@ -177,11 +177,17 @@ public class VttgCreatureMapper {
         int initiativeBonus = CreatureInitiativeCalculator.initiativeBonus(creature);
 
         result.put("size", size == null || size == Size.UNDEFINED ? "medium" : size.name().toLowerCase(Locale.ROOT));
+        // Статблок «Средний или Маленький»: size остаётся первым размером (по нему фильтр и
+        // фишка до ответа ведущего), а VTTG по этому списку спрашивает, каким размером ставить.
+        List<String> sizeOptions = sizeOptions(creature);
+        if (sizeOptions.size() > 1) {
+            result.put("sizeOptions", sizeOptions);
+        }
         result.put("type", creatureType(type));
         result.put("subtype", creature.getTypes() == null ? "" : value(creature.getTypes().getText()));
         result.put("alignment", alignment(creature.getAlignment()));
         result.put("armorClass", armorClass(creature));
-        result.put("hitPoints", hitPoints(creature, size));
+        result.put("hitPoints", hitPoints(creature, hitDieSize(creature)));
         result.put("movement", movement(creature.getSpeeds()));
         result.put("abilities", abilities(creature));
         result.put("challengeRating", challengeRating);
@@ -294,6 +300,37 @@ public class VttgCreatureMapper {
         result.put("formula", creature.getArmor() == null ? "" : value(creature.getArmor().getText()));
         result.put("flat", value);
         return result;
+    }
+
+    /**
+     * Размеры существа slug'ами в порядке источника — без «неопределённого» и повторов.
+     */
+    private List<String> sizeOptions(Creature creature) {
+        if (creature.getSizes() == null || creature.getSizes().getValues() == null) {
+            return List.of();
+        }
+        return creature.getSizes().getValues().stream()
+                .filter(size -> size != null && size != Size.UNDEFINED)
+                .map(size -> size.name().toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * Размер, по которому берётся кость хитов: последний из размеров существа — то же правило,
+     * что у формулы хитов на сайте ({@code CreatureMapper.getHitFormula}). У статблока
+     * «Маленький или Средний» кость одна на оба размера, и это кость последнего (к8), а не
+     * первого.
+     */
+    private Size hitDieSize(Creature creature) {
+        if (creature.getSizes() == null || CollectionUtils.isEmpty(creature.getSizes().getValues())) {
+            return null;
+        }
+        Size last = null;
+        for (Size size : creature.getSizes().getValues()) {
+            last = size;
+        }
+        return last;
     }
 
     private Map<String, Object> hitPoints(Creature creature, Size size) {

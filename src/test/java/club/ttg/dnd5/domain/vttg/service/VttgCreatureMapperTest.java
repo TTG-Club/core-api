@@ -566,6 +566,42 @@ class VttgCreatureMapperTest {
         assertEquals(0, system.get("initiativeBonus"));
     }
 
+    /**
+     * Статблок «Маленький или Средний»: size — первый размер, sizeOptions — все, а кость хитов
+     * одна на оба размера и берётся по последнему, как в формуле хитов на сайте.
+     */
+    @Test
+    void exportsAllSizesAndHitDieOfLastSize() {
+        Creature creature = creature("evoker-archmage-au");
+        CreatureSize sizes = new CreatureSize();
+        sizes.setValues(List.of(Size.SMALL, Size.MEDIUM));
+        creature.setSizes(sizes);
+        CreatureHit hit = new CreatureHit();
+        hit.setValue((short) 170);
+        hit.setCountHitDice((short) 31);
+        creature.setHit(hit);
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals("small", system.get("size"));
+        assertEquals(List.of("small", "medium"), system.get("sizeOptions"));
+        assertEquals(8, ((Map<?, ?>) system.get("hitPoints")).get("hitDie"));
+    }
+
+    /** У существа одного размера выбирать не из чего — списка размеров нет. */
+    @Test
+    void skipsSizeOptionsForSingleSize() {
+        Creature creature = creature("goblin-mm");
+        CreatureSize sizes = new CreatureSize();
+        sizes.setValues(List.of(Size.SMALL));
+        creature.setSizes(sizes);
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals("small", system.get("size"));
+        assertFalse(system.containsKey("sizeOptions"));
+    }
+
     /** Владение инициативой из статблока добавляет бонус мастерства по опасности. */
     @Test
     void addsProficiencyBonusToInitiativeWhenCreatureIsProficient() {
