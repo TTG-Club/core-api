@@ -47,7 +47,8 @@ class VttgMagicItemMapperTest {
     private final VttgMagicItemMapper mapper = new VttgMagicItemMapper(
             new VttgMarkupConverter(objectMapper),
             itemRepository,
-            new VttgItemMapper(new VttgMarkupConverter(objectMapper)));
+            new VttgItemMapper(new VttgMarkupConverter(objectMapper),
+            new VttgEquipmentMapper(new VttgMarkupConverter(objectMapper), mock(ItemRepository.class))));
 
     /** Эталон SRD-бэкапа: id = "{kebab url}-{sourceKey}", type/equipmentCategory/section/флаги магичности. */
     @Test

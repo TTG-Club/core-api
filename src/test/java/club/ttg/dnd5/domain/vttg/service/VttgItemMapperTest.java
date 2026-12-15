@@ -1,10 +1,12 @@
 package club.ttg.dnd5.domain.vttg.service;
 
+import club.ttg.dnd5.domain.item.repository.ItemRepository;
 import club.ttg.dnd5.domain.common.dictionary.ArmorCategory;
 import club.ttg.dnd5.domain.common.dictionary.DamageType;
 import club.ttg.dnd5.domain.common.dictionary.Dice;
 import club.ttg.dnd5.domain.common.dictionary.WeaponCategory;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
+import club.ttg.dnd5.domain.common.model.EquipmentItem;
 import club.ttg.dnd5.domain.common.model.Roll;
 import club.ttg.dnd5.domain.item.model.Armor;
 import club.ttg.dnd5.domain.item.model.Item;
@@ -26,13 +28,15 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Set;
 
+import static org.mockito.Mockito.mock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VttgItemMapperTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final VttgItemMapper mapper = new VttgItemMapper(new VttgMarkupConverter(objectMapper));
+    private final VttgItemMapper mapper = new VttgItemMapper(new VttgMarkupConverter(objectMapper),
+            new VttgEquipmentMapper(new VttgMarkupConverter(objectMapper), mock(ItemRepository.class)));
 
     /** Воинское рукопашное оружие → раздел weapons с боевыми полями (как в эталоне). */
     @Test
@@ -577,6 +581,31 @@ class VttgItemMapperTest {
 
         Item rope = baseItem("rope-phb", "Верёвка", "Rope");
         assertFalse(json(rope).has("uses"));
+    }
+
+    /** Состав набора уходит позициями: слаг, название, количество больше одного, уточнение. */
+    @Test
+    void exportsKitContents() {
+        Item pack = baseItem("explorer-s-pack-phb", "Набор путешественника", "Explorer's Pack");
+        pack.setContents(List.of(
+                new EquipmentItem("backpack-phb", "Рюкзак", null, null),
+                new EquipmentItem("oil-phb", "Масло", 2, "фляга")));
+
+        JsonNode contents = json(pack).get("contents");
+        assertEquals(2, contents.size());
+        JsonNode backpack = contents.get(0);
+        assertEquals("backpack-phb", backpack.get("url").asText());
+        assertEquals("Рюкзак", backpack.get("name").asText());
+        assertFalse(backpack.has("quantity"));
+        assertFalse(backpack.has("description"));
+        JsonNode oil = contents.get(1);
+        assertEquals(2, oil.get("quantity").asInt());
+        assertEquals("фляга", oil.get("description").asText());
+
+        Item rope = baseItem("rope-phb", "Верёвка", "Rope");
+        assertFalse(json(rope).has("contents"));
+        rope.setContents(List.of());
+        assertFalse(json(rope).has("contents"));
     }
 
     private JsonNode json(Item item) {
