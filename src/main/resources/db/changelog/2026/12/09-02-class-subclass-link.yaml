@@ -1,0 +1,44 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-09-02-class-subclass-link
+      author: Magistrus
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        # Дополнительные классы подкласса: подкласс из WoW доступен и своему классу из
+        # WoW (основной — class.parent_url), и классу из PHB. Основной класс сюда не пишется.
+        - createTable:
+            tableName: class_subclass_link
+            columns:
+              - column:
+                  name: subclass_url
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_class_subclass_link
+                    foreignKeyName: fk_class_subclass_link_subclass
+                    references: class(url)
+                    deleteCascade: true
+              - column:
+                  name: class_url
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_class_subclass_link
+                    foreignKeyName: fk_class_subclass_link_class
+                    references: class(url)
+                    deleteCascade: true
+  - changeSet:
+      id: 2026-12-09-02-class-subclass-link-class-index
+      author: Magistrus
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        # Список подклассов класса ищет связи по class_url; первичный ключ начинается
+        # с subclass_url и этот поиск не покрывает.
+        - createIndex:
+            tableName: class_subclass_link
+            indexName: class_subclass_link_class_url_index
+            columns:
+              - column:
+                  name: class_url

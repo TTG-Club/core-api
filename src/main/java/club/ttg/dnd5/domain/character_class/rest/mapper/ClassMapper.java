@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -37,6 +38,8 @@ public interface ClassMapper
     @BaseMapping.BaseSourceMapping
     @BaseMapping.BaseShortResponseNameMapping
     @Mapping(target = "hasSubclasses", source = "subclasses", qualifiedByName = "hasSubclasses")
+    // Признак привязки знает только список подклассов класса, его ставит сервис
+    @Mapping(target = "linked", ignore = true)
     @Mapping(target = "image", source = ".", qualifiedByName = "toImageUrl")
     @Mapping(target = "imageFrame", source = ".", qualifiedByName = "toImageFrame")
     ClassShortResponse toShort(CharacterClass characterClass);
@@ -50,6 +53,8 @@ public interface ClassMapper
     @BaseMapping.BaseSourceMapping
     @BaseMapping.BaseShortResponseNameMapping
     @Mapping(target = "hasSubclasses", ignore = true)
+    // Признак привязки знает только список подклассов класса, его ставит сервис
+    @Mapping(target = "linked", ignore = true)
     @Mapping(target = "image", source = ".", qualifiedByName = "toImageUrl")
     @Mapping(target = "imageFrame", source = ".", qualifiedByName = "toImageFrame")
     ClassShortResponse toShortListItem(CharacterClass characterClass);
@@ -61,6 +66,8 @@ public interface ClassMapper
     @BaseMapping.BaseSourceMapping
     @BaseMapping.BaseShortResponseNameMapping
     @Mapping(target = "hasSubclasses", ignore = true)
+    // Признак привязки знает только список подклассов класса, его ставит сервис
+    @Mapping(target = "linked", ignore = true)
     @Mapping(target = "image", source = ".", qualifiedByName = "toListItemImageUrl")
     @Mapping(target = "imageFrame", source = ".", qualifiedByName = "toListItemImageFrame")
     ClassShortResponse toShortListItem(CharacterClassListItem characterClass);
@@ -90,6 +97,9 @@ public interface ClassMapper
     @Mapping(target = "primaryCharacteristics", source = ".", qualifiedByName = "toPrimaryCharacteristics")
     @Mapping(target = "hasSubclasses", source = "subclasses", qualifiedByName = "hasSubclasses")
     @Mapping(target = "parent", source = "parent", qualifiedByName = "toShortResponse")
+    // Все классы подкласса с краткими данными собирает сервис: основной класс зависит от
+    // того, в чьём контексте открыта страница
+    @Mapping(target = "availableFor", ignore = true)
     @Mapping(target = "imageUrl", source = ".", qualifiedByName = "toImageUrl")
     @Mapping(target = "imageFrame", source = ".", qualifiedByName = "toImageFrame")
     @Mapping(target = "startingEquipment", source = "startingEquipment", qualifiedByName = "toEquipmentOptionDtos")
@@ -102,6 +112,9 @@ public interface ClassMapper
     @BaseMapping.BaseEntityNameMapping
     @Mapping(target = "parent", ignore = true)
     @Mapping(target = "subclasses", ignore = true)
+    // Связи с дополнительными классами ставит сервис: ему нужны записи классов, а не слаги
+    @Mapping(target = "additionalParents", ignore = true)
+    @Mapping(target = "linkedSubclasses", ignore = true)
     @Mapping(target = "hiddenEntity", ignore = true)
     @ToEntityMapping
     CharacterClass toEntity(ClassRequest request, Source source);
@@ -109,6 +122,9 @@ public interface ClassMapper
     @BaseMapping.BaseEntityNameMapping
     @Mapping(target = "parent", ignore = true)
     @Mapping(target = "subclasses", ignore = true)
+    // Связи с дополнительными классами ставит сервис: ему нужны записи классов, а не слаги
+    @Mapping(target = "additionalParents", ignore = true)
+    @Mapping(target = "linkedSubclasses", ignore = true)
     @Mapping(target = "hiddenEntity", ignore = true)
     @ToEntityMapping
     void updateEntity(
@@ -120,6 +136,7 @@ public interface ClassMapper
     @BaseMapping.BaseRequestNameMapping
     @Mapping(target = "gallery", ignore = true)
     @Mapping(target = "parentUrl", source = "parent.url")
+    @Mapping(target = "additionalParentUrls", source = "additionalParents", qualifiedByName = "toClassUrls")
     @Mapping(source = "source.url", target = "source.url")
     @Mapping(source = "sourcePage", target = "source.page")
     @Mapping(target = "proficiency.armor", source = "armorProficiency")
@@ -163,6 +180,20 @@ public interface ClassMapper
     @Mapping(target = "parentUrl", source = "request.parentUrl")
     @interface ToEntityMapping
     {
+    }
+
+    /** Слаги классов по алфавиту — чтобы форма редактора не прыгала от порядка множества. */
+    @Named("toClassUrls")
+    default Set<String> toClassUrls(Collection<CharacterClass> classes)
+    {
+        if (CollectionUtils.isEmpty(classes))
+        {
+            return new TreeSet<>();
+        }
+        return classes.stream()
+                .filter(Objects::nonNull)
+                .map(CharacterClass::getUrl)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     @Named("toPrimaryCharacteristics")

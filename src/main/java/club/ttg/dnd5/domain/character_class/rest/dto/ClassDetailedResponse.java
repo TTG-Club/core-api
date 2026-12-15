@@ -100,6 +100,17 @@ public class ClassDetailedResponse extends BaseResponse {
     @Schema(description = "Есть ли подклассы")
     private boolean hasSubclasses;
 
+    /**
+     * Класс, в контексте которого показан подкласс: основной либо дополнительный,
+     * переданный параметром {@code class}. Из него же подставлены недостающие поля.
+     */
     @Schema(description = "Ссылка на родительский класс")
     private ClassShortResponse parent;
+
+    /**
+     * Все классы, которым доступен подкласс: основной первым, затем дополнительные по
+     * имени. У класса — пусто.
+     */
+    @Schema(description = "Классы, которым доступен подкласс: основной первым")
+    private List<ClassShortResponse> availableFor;
 }

@@ -24,15 +24,27 @@ public interface ClassRepository extends JpaRepository<CharacterClass, String> {
      *
      * <p>Скрытые (мягко удалённые) подклассы не считаются. Чтение ленивой коллекции
      * {@code CharacterClass.subclasses} ради этого флага поднимало подклассы целиком,
-     * отдельным запросом на каждую строку списка.</p>
+     * отдельным запросом на каждую строку списка. Подкласс, привязанный к классу
+     * дополнительной связью, считается наравне с собственным.</p>
      *
      * @param parentUrls слаги классов списка.
      * @return слаги тех из них, у кого есть хотя бы один видимый подкласс.
      */
     @Query("""
-            select distinct c.parentUrl from CharacterClass c
-            where c.parentUrl in :parentUrls
-              and c.isHiddenEntity = false
+            select c.url from CharacterClass c
+            where c.url in :parentUrls
+              and (
+                    exists (
+                        select 1 from CharacterClass sub
+                        where sub.parent = c
+                          and sub.isHiddenEntity = false
+                    )
+                 or exists (
+                        select 1 from CharacterClass sub join sub.additionalParents ap
+                        where ap = c
+                          and sub.isHiddenEntity = false
+                    )
+              )
             """)
     Set<String> findParentUrlsWithVisibleSubclasses(@Param("parentUrls") Collection<String> parentUrls);
 
@@ -92,8 +104,9 @@ public interface ClassRepository extends JpaRepository<CharacterClass, String> {
 
     /**
      * Лёгкие ссылки (url + время изменения) классов окна — без гидрации jsonb. Возвращает видимые
-     * верхнеуровневые классы (без родителя), изменённые сами либо через свой подкласс (подзапрос
-     * {@code exists}), иначе правка подкласса не доехала бы до клиента. Подклассы отдельными
+     * верхнеуровневые классы (без родителя), изменённые сами либо через свой или привязанный
+     * дополнительной связью подкласс (подзапросы {@code exists}), иначе правка подкласса не
+     * доехала бы до клиента. Подклассы отдельными
      * записями не выгружаются — они сворачиваются внутрь записи родителя. Время — собственное
      * время класса (см. аналогичный {@code SpeciesRepository#findChangedRefsForVttgExport}).
      */
@@ -112,6 +125,13 @@ public interface ClassRepository extends JpaRepository<CharacterClass, String> {
                           and coalesce(sub.updatedAt, sub.createdAt) > :since
                           and coalesce(sub.updatedAt, sub.createdAt) <= :until
                     )
+                 or exists (
+                        select 1 from CharacterClass sub join sub.additionalParents ap
+                        where ap = c
+                          and sub.isHiddenEntity = false
+                          and coalesce(sub.updatedAt, sub.createdAt) > :since
+                          and coalesce(sub.updatedAt, sub.createdAt) <= :until
+                    )
               )
             """)
     List<VttgEntityRef> findChangedRefsForVttgExport(@Param("srdVersion") String srdVersion,
@@ -120,7 +140,8 @@ public interface ClassRepository extends JpaRepository<CharacterClass, String> {
                                                      @Param("until") Instant until);
 
     /** Полные классы по набору url — для пересчёта недостающих payload (fallback). */
-    @EntityGraph(attributePaths = {"source", "subclasses", "subclasses.source"})
+    @EntityGraph(attributePaths = {"source", "subclasses", "subclasses.source",
+            "linkedSubclasses", "linkedSubclasses.source"})
     @Query("select distinct c from CharacterClass c where c.url in :urls")
     List<CharacterClass> findAllForVttgExportByUrls(@Param("urls") Collection<String> urls);
 
@@ -146,6 +167,13 @@ public interface ClassRepository extends JpaRepository<CharacterClass, String> {
                  or exists (
                         select 1 from CharacterClass sub
                         where sub.parent = c
+                          and sub.isHiddenEntity = false
+                          and coalesce(sub.updatedAt, sub.createdAt) > :since
+                          and coalesce(sub.updatedAt, sub.createdAt) <= :until
+                    )
+                 or exists (
+                        select 1 from CharacterClass sub join sub.additionalParents ap
+                        where ap = c
                           and sub.isHiddenEntity = false
                           and coalesce(sub.updatedAt, sub.createdAt) > :since
                           and coalesce(sub.updatedAt, sub.createdAt) <= :until

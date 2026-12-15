@@ -261,17 +261,20 @@ class SavedCharacterSheetServiceTest {
     }
 
     @Test
-    void updateHitPointsClampsToSheetMaximum() {
+    void updateHitPointsDoesNotClampToRecordedMaximum() {
         UUID viewer = authenticate();
         CharacterSheet sheet = sharedSheet();
-        health(sheet, 10, 38);
+        // Записано 22, но с амулетом здоровья лист показывает больше — итоговый максимум считает фронт
+        health(sheet, 10, 22);
         SavedCharacterSheet saved = savedRecord(viewer, sheet);
         when(savedRepository.findByIdAndUserId(saved.getId(), viewer)).thenReturn(Optional.of(saved));
         when(sheetRepository.findById(sheet.getId())).thenReturn(Optional.of(sheet));
 
-        service.updateHitPoints(saved.getId(), 500, null);
+        service.updateHitPoints(saved.getId(), 38, null);
 
-        assertEquals(38, sheet.getData().get("health").get("current").asInt());
+        JsonNode health = sheet.getData().get("health");
+        assertEquals(38, health.get("current").asInt());
+        assertEquals(22, health.get("max").asInt());
     }
 
     @Test

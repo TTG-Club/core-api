@@ -150,6 +150,9 @@ public class VttgFeatMechanics {
      * @param expertiseIfProficient      владеет выбранным — получает компетентность
      * @param grants                     что даёт выбор: {@code proficiency}/{@code expertise}
      * @param rechooseOnLongRest         выбор пересматривается на продолжительном отдыхе
+     * @param rechooseOnLevelUp          получая уровень класса (у черты — уровень
+     *                                   персонажа), можно заменить одно выбранное значение
+     *                                   другим, подходящим под те же условия
      * @param requiredLevel              уровень, с которого выбор открывается; пусто —
      *                                   сразу. По нему мастер повышения спрашивает
      *                                   компетентность плута и на первом уровне, и на
@@ -170,7 +173,8 @@ public class VttgFeatMechanics {
                          List<Option> options, SpellFilter spellFilter,
                          Boolean onlyIfNotProficient, Boolean onlyIfProficient,
                          Boolean expertiseIfProficient, String grants,
-                         Boolean rechooseOnLongRest, Integer requiredLevel,
+                         Boolean rechooseOnLongRest, Boolean rechooseOnLevelUp,
+                         Integer requiredLevel,
                          List<String> featCategories, Map<String, Integer> scaling,
                          Boolean alwaysPrepared) {
     }
@@ -202,7 +206,11 @@ public class VttgFeatMechanics {
      *
      * @param level                точный уровень; 0 — заговор
      * @param maxLevel             наибольший допустимый уровень
-     * @param schools              школы магии
+     * @param fromSlots            круг ограничен доступными персонажу ячейками заклинаний,
+     *                             заговоры подходят всегда; то же, что у
+     *                             {@code VttgFeatData.GrantedClassSpells#fromSlots()}. При
+     *                             отметке {@code level} и {@code maxLevel} не выводятся
+     * @param schools             школы магии
      * @param classes              классы, из списков которых можно выбирать — ссылками на
      *                             записи, для показа
      * @param classKeys            те же классы каноническими ключами ({@code wizard}): по
@@ -216,7 +224,7 @@ public class VttgFeatMechanics {
      * @param castingTime          время накладывания ({@code ritual}, {@code action}, …)
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record SpellFilter(Integer level, Integer maxLevel, List<String> schools,
+    public record SpellFilter(Integer level, Integer maxLevel, Boolean fromSlots, List<String> schools,
                               List<VttgEntityRef> classes, List<String> classKeys,
                               String classesFromChoiceKey, String castingTime) {
     }

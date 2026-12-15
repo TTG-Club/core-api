@@ -15,6 +15,7 @@ import club.ttg.dnd5.domain.beastiary.model.action.CreatureActionEffect;
 import club.ttg.dnd5.domain.beastiary.model.action.CreatureDamageAlternative;
 import club.ttg.dnd5.domain.beastiary.model.action.SawingThrow;
 import club.ttg.dnd5.domain.beastiary.model.language.CreatureLanguage;
+import club.ttg.dnd5.domain.beastiary.model.language.CreatureLanguages;
 import club.ttg.dnd5.domain.beastiary.model.sense.Senses;
 import club.ttg.dnd5.domain.beastiary.service.CreatureInitiativeCalculator;
 import club.ttg.dnd5.domain.beastiary.model.speed.FlySpeed;
@@ -176,11 +177,17 @@ public class VttgCreatureMapper {
         int initiativeBonus = CreatureInitiativeCalculator.initiativeBonus(creature);
 
         result.put("size", size == null || size == Size.UNDEFINED ? "medium" : size.name().toLowerCase(Locale.ROOT));
+        // Статблок «Средний или Маленький»: size остаётся первым размером (по нему фильтр и
+        // фишка до ответа ведущего), а VTTG по этому списку спрашивает, каким размером ставить.
+        List<String> sizeOptions = sizeOptions(creature);
+        if (sizeOptions.size() > 1) {
+            result.put("sizeOptions", sizeOptions);
+        }
         result.put("type", creatureType(type));
         result.put("subtype", creature.getTypes() == null ? "" : value(creature.getTypes().getText()));
         result.put("alignment", alignment(creature.getAlignment()));
         result.put("armorClass", armorClass(creature));
-        result.put("hitPoints", hitPoints(creature, size));
+        result.put("hitPoints", hitPoints(creature, hitDieSize(creature)));
         result.put("movement", movement(creature.getSpeeds()));
         result.put("abilities", abilities(creature));
         result.put("challengeRating", challengeRating);
@@ -194,6 +201,7 @@ public class VttgCreatureMapper {
         result.put("defenses", defenses(creature));
         result.put("senses", senses(creature));
         result.put("languages", languages(creature));
+        putIfHasText(result, "languagesNote", languagesNote(creature));
         putIfHasText(result, "gear", gear(creature));
         putIfNotEmpty(result, "gearItems", equipmentMapper.exportItems(creature.getInventory()));
         result.put("environments", environments(creature));
@@ -292,6 +300,37 @@ public class VttgCreatureMapper {
         result.put("formula", creature.getArmor() == null ? "" : value(creature.getArmor().getText()));
         result.put("flat", value);
         return result;
+    }
+
+    /**
+     * Размеры существа slug'ами в порядке источника — без «неопределённого» и повторов.
+     */
+    private List<String> sizeOptions(Creature creature) {
+        if (creature.getSizes() == null || creature.getSizes().getValues() == null) {
+            return List.of();
+        }
+        return creature.getSizes().getValues().stream()
+                .filter(size -> size != null && size != Size.UNDEFINED)
+                .map(size -> size.name().toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * Размер, по которому берётся кость хитов: последний из размеров существа — то же правило,
+     * что у формулы хитов на сайте ({@code CreatureMapper.getHitFormula}). У статблока
+     * «Маленький или Средний» кость одна на оба размера, и это кость последнего (к8), а не
+     * первого.
+     */
+    private Size hitDieSize(Creature creature) {
+        if (creature.getSizes() == null || CollectionUtils.isEmpty(creature.getSizes().getValues())) {
+            return null;
+        }
+        Size last = null;
+        for (Size size : creature.getSizes().getValues()) {
+            last = size;
+        }
+        return last;
     }
 
     private Map<String, Object> hitPoints(Creature creature, Size size) {
@@ -662,12 +701,51 @@ public class VttgCreatureMapper {
         return String.join(", ", values);
     }
 
+    /**
+     * Языки — названиями справочника листа ({@link VttgDictionaries#language}), как у
+     * персонажа: ключ enum'а лист не узнаёт и показывает «своим языком», галочка в
+     * списке не встаёт.
+     */
     private List<String> languages(Creature creature) {
         if (creature.getLanguages() == null || creature.getLanguages().getValues() == null) return List.of();
         return creature.getLanguages().getValues().stream().filter(Objects::nonNull)
                 .map(CreatureLanguage::getLanguage).filter(Objects::nonNull)
-                .map(language -> language.name().toLowerCase(Locale.ROOT).replace("_", "-"))
+                .map(VttgDictionaries::language)
+                .distinct()
                 .toList();
+    }
+
+    /**
+     * Примечание к языкам: то, что статблок пишет текстом и в список не ложится, —
+     * оговорка у языка («Общий (понимает, но не говорит)»), общий текст («плюс пять
+     * других языков») и телепатия. Пусто — поля нет.
+     */
+    private String languagesNote(Creature creature) {
+        CreatureLanguages languages = creature.getLanguages();
+        if (languages == null) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        if (languages.getValues() != null) {
+            languages.getValues().stream()
+                    .filter(Objects::nonNull)
+                    .filter(value -> value.getLanguage() != null && StringUtils.hasText(value.getText()))
+                    .forEach(value -> parts.add(
+                            VttgDictionaries.language(value.getLanguage()) + " " + value.getText().trim()));
+        }
+        if (StringUtils.hasText(languages.getText())) {
+            parts.add(languages.getText().trim());
+        }
+        if (StringUtils.hasText(languages.getTelepathy())) {
+            parts.add(telepathy(languages.getTelepathy().trim()));
+        }
+        return parts.isEmpty() ? null : String.join(", ", parts);
+    }
+
+    /** Телепатия на сайте — голое число футов («120») или дистанция словами («120 футов», «60 фт.»). */
+    private String telepathy(String value) {
+        String distance = value.matches("\\d+") ? value + " фт." : value;
+        return distance.toLowerCase(Locale.ROOT).startsWith("телепат") ? distance : "телепатия " + distance;
     }
 
     private List<String> environments(Creature creature) {

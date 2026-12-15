@@ -21,4 +21,11 @@ public class ClassShortResponse extends ShortResponse {
 
     @Schema(description = "Имеет ли подклассы")
     private boolean hasSubclasses;
+
+    /**
+     * Подкласс в списке класса привязан к нему дополнительной связью, а не свой: ссылка
+     * на него несёт контекст класса ({@code ?class=}). Только в списке подклассов класса.
+     */
+    @Schema(description = "Подкласс привязан к классу дополнительной связью, а не свой")
+    private boolean linked;
 }

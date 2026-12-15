@@ -6,6 +6,7 @@ import club.ttg.dnd5.domain.common.model.DamagePart;
 import club.ttg.dnd5.domain.spell.model.Spell;
 import club.ttg.dnd5.domain.spell.model.SpellEffect;
 import club.ttg.dnd5.domain.spell.model.enums.SpellSaveEffect;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -189,6 +190,76 @@ class VttgSpellMechanicsExtractorTest {
                 "Цель получает {@roll 1к8} урона некротической энергией.");
 
         assertEquals("1к8@dmg.necrotic", result.damageParts().getFirst().getFormula());
+    }
+
+    @Test
+    void attackDamageBonusInActiveEffectsSuppressesTextGuess() {
+        // Метка охотника: +1к6 — прибавка к своим атакам по цели, а не урон каста
+        ActiveEffect.Change change = new ActiveEffect.Change();
+        change.setKey("damage.melee");
+        change.setValue("1d6@dmg.force");
+        ActiveEffect effect = new ActiveEffect();
+        effect.setChanges(List.of(change));
+        Spell spell = new Spell();
+        spell.setEffect(new SpellEffect());
+        spell.setActiveEffects(List.of(new ActiveEffect(), effect));
+
+        var result = extractor.extract(spell,
+                "Вы наносите цели дополнительно {@roll 1к6} урона силовым полем при попадании атакой.");
+
+        assertNull(result.damageFormula());
+        assertNull(result.damageParts());
+    }
+
+    @Test
+    void triggerDamageInActiveEffectsSuppressesTextGuess() throws Exception {
+        // Воображаемая сила: 2к8 наносит срабатывание в начале хода заклинателя
+        ActiveEffect effect = new ActiveEffect();
+        effect.setTriggers(List.of(new ObjectMapper().readTree(
+                "{\"event\":\"turnStart\",\"actions\":[{\"type\":\"damage\","
+                        + "\"parts\":[{\"target\":\"selected\",\"formula\":\"2d8@dmg.psychic\"}]}]}")));
+        Spell spell = new Spell();
+        spell.setEffect(new SpellEffect());
+        spell.setActiveEffects(List.of(effect));
+
+        var result = extractor.extract(spell,
+                "В каждый из ваших ходов фантом может наносить цели {@roll 2к8} урона психической энергией.");
+
+        assertNull(result.damageParts());
+    }
+
+    @Test
+    void triggerWithoutDamageStillAllowsTextGuess() throws Exception {
+        ActiveEffect effect = new ActiveEffect();
+        effect.setTriggers(List.of(new ObjectMapper().readTree(
+                "{\"event\":\"activate\",\"actions\":[{\"type\":\"notify\",\"text\":\"…\"}]}")));
+        Spell spell = new Spell();
+        spell.setEffect(new SpellEffect());
+        spell.setActiveEffects(List.of(effect));
+
+        var result = extractor.extract(spell,
+                "Цель получает {@roll 1к8} урона некротической энергией.");
+
+        assertEquals("1к8@dmg.necrotic", result.damageParts().getFirst().getFormula());
+    }
+
+    @Test
+    void recurringDamageInActiveEffectsSuppressesTextGuess() {
+        // Опутывающий удар: 1к6 в начале каждого хода опутанной цели
+        DamagePart part = new DamagePart();
+        part.setFormula("(@castLevel)d6@dmg.piercing");
+        ActiveEffect.RecurringDamage recurring = new ActiveEffect.RecurringDamage();
+        recurring.setDamageParts(List.of(part));
+        ActiveEffect effect = new ActiveEffect();
+        effect.setRecurringDamage(recurring);
+        Spell spell = new Spell();
+        spell.setEffect(new SpellEffect());
+        spell.setActiveEffects(List.of(effect));
+
+        var result = extractor.extract(spell,
+                "Пока цель опутана, она получает {@roll 1к6} колющего урона в начале каждого своего хода.");
+
+        assertNull(result.damageParts());
     }
 
     private static ActiveEffect activeEffectWithDamage(String formula, Boolean disabled) {

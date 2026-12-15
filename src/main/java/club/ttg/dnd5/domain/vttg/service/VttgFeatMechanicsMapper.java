@@ -1127,6 +1127,7 @@ public class VttgFeatMechanicsMapper {
                     flag(choice.getExpertiseIfProficient()),
                     grant(choice.resolveGrant()),
                     flag(choice.getRechooseOnLongRest()),
+                    flag(choice.getRechooseOnLevelUp()),
                     choice.getRequiredLevel(),
                     types.contains(ChoiceType.FEAT) ? featCategories(choice.getFeatCategories()) : null,
                     choiceScaling(choice.getScaling()),
@@ -1355,12 +1356,17 @@ public class VttgFeatMechanicsMapper {
                 : source.getCastingTime() == CastingUnit.BONUS_AFTER_HIT ? VttgSpellMapper.BONUS_ACTION_AFTER_HIT_UNIT
                 : source.getCastingTime().name().toLowerCase(Locale.ROOT);
         String classesFromChoiceKey = trimmed(source.getClassesFromChoiceKey());
+        Boolean fromSlots = flag(source.getMaxLevelFromSlots());
+        // Круг по ячейкам и числовая граница взаимоисключающи: при отметке число не едет,
+        // иначе потребитель, не знающий об отметке, обрезал бы пул по нему
+        Integer level = fromSlots == null ? source.getLevel() : null;
+        Integer maxLevel = fromSlots == null ? source.getMaxLevel() : null;
 
-        if (source.getLevel() == null && source.getMaxLevel() == null && schools.isEmpty()
+        if (level == null && maxLevel == null && fromSlots == null && schools.isEmpty()
                 && classes == null && castingTime == null && classesFromChoiceKey == null) {
             return null;
         }
-        return new VttgFeatMechanics.SpellFilter(source.getLevel(), source.getMaxLevel(),
+        return new VttgFeatMechanics.SpellFilter(level, maxLevel, fromSlots,
                 emptyToNull(schools), classes, emptyToNull(classKeys), classesFromChoiceKey,
                 castingTime);
     }

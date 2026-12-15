@@ -57,9 +57,13 @@ public class ClassController {
         return classService.search(request);
     }
 
+    @Operation(summary = "Получить класс или подкласс",
+            description = "Параметр class задаёт класс, в контексте которого показан подкласс: основной "
+                    + "либо дополнительный. Из него подставляются недостающие поля и умения класса.")
     @GetMapping("/{url}")
-    public ClassDetailedResponse getClassByUrl(@PathVariable String url) {
-        return classService.findDetailedByUrl(url);
+    public ClassDetailedResponse getClassByUrl(@PathVariable String url,
+                                               @RequestParam(name = "class", required = false) String classUrl) {
+        return classService.findDetailedByUrl(url, classUrl);
     }
 
     @Operation(summary = "Получить метаданные фильтров")

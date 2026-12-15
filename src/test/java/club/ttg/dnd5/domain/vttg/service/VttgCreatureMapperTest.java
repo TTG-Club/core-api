@@ -26,6 +26,9 @@ import club.ttg.dnd5.domain.common.dictionary.CreatureTreasure;
 import club.ttg.dnd5.domain.common.dictionary.CreatureType;
 import club.ttg.dnd5.domain.common.dictionary.DamageType;
 import club.ttg.dnd5.domain.common.dictionary.Habitat;
+import club.ttg.dnd5.domain.common.dictionary.Language;
+import club.ttg.dnd5.domain.beastiary.model.language.CreatureLanguage;
+import club.ttg.dnd5.domain.beastiary.model.language.CreatureLanguages;
 import club.ttg.dnd5.domain.common.dictionary.RechargeType;
 import club.ttg.dnd5.domain.common.dictionary.Size;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
@@ -179,6 +182,64 @@ class VttgCreatureMapperTest {
         assertEquals("**Lair description**", lairResult.get("description"));
         assertEquals("*Lair ending*", lairResult.get("ending"));
         assertActionDescription(lairResult, "effects", List.of("*Lair effect*"));
+    }
+
+    @Test
+    void exportsLanguagesBySheetNamesAndTextAsNote() {
+        // Архимаг: «Общий, плюс пять других языков»; лист знает языки по названиям
+        Creature creature = new Creature();
+        creature.setUrl("archmage-mm");
+        creature.setName("Архимаг");
+        creature.setDescription("");
+        CreatureLanguage common = new CreatureLanguage();
+        common.setLanguage(Language.COMMON);
+        CreatureLanguage elvish = new CreatureLanguage();
+        elvish.setLanguage(Language.ELVISH);
+        elvish.setText(" (понимает, но не говорит)");
+        CreatureLanguages languages = new CreatureLanguages();
+        languages.setValues(List.of(common, elvish));
+        languages.setText("плюс пять других языков");
+        languages.setTelepathy("120");
+        creature.setLanguages(languages);
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals(List.of("Общий", "Эльфийский"), system.get("languages"));
+        assertEquals("Эльфийский (понимает, но не говорит), плюс пять других языков, телепатия 120 фт.",
+                system.get("languagesNote"));
+    }
+
+    @Test
+    void omitsLanguagesNoteWithoutText() {
+        Creature creature = new Creature();
+        creature.setUrl("goblin-mm");
+        creature.setName("Гоблин");
+        creature.setDescription("");
+        CreatureLanguage common = new CreatureLanguage();
+        common.setLanguage(Language.COMMON);
+        CreatureLanguages languages = new CreatureLanguages();
+        languages.setValues(List.of(common));
+        creature.setLanguages(languages);
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals(List.of("Общий"), system.get("languages"));
+        assertFalse(system.containsKey("languagesNote"));
+    }
+
+    @Test
+    void prefixesTelepathyWrittenAsDistanceInWords() {
+        Creature creature = new Creature();
+        creature.setUrl("mind-flayer-mm");
+        creature.setName("Свежеватель разума");
+        creature.setDescription("");
+        CreatureLanguages languages = new CreatureLanguages();
+        languages.setTelepathy("120 футов");
+        creature.setLanguages(languages);
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals("телепатия 120 футов", system.get("languagesNote"));
     }
 
     @Test
@@ -503,6 +564,42 @@ class VttgCreatureMapperTest {
         assertEquals("13", initiative.get("label"));
         assertEquals("+3", initiative.get("value"));
         assertEquals(0, system.get("initiativeBonus"));
+    }
+
+    /**
+     * Статблок «Маленький или Средний»: size — первый размер, sizeOptions — все, а кость хитов
+     * одна на оба размера и берётся по последнему, как в формуле хитов на сайте.
+     */
+    @Test
+    void exportsAllSizesAndHitDieOfLastSize() {
+        Creature creature = creature("evoker-archmage-au");
+        CreatureSize sizes = new CreatureSize();
+        sizes.setValues(List.of(Size.SMALL, Size.MEDIUM));
+        creature.setSizes(sizes);
+        CreatureHit hit = new CreatureHit();
+        hit.setValue((short) 170);
+        hit.setCountHitDice((short) 31);
+        creature.setHit(hit);
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals("small", system.get("size"));
+        assertEquals(List.of("small", "medium"), system.get("sizeOptions"));
+        assertEquals(8, ((Map<?, ?>) system.get("hitPoints")).get("hitDie"));
+    }
+
+    /** У существа одного размера выбирать не из чего — списка размеров нет. */
+    @Test
+    void skipsSizeOptionsForSingleSize() {
+        Creature creature = creature("goblin-mm");
+        CreatureSize sizes = new CreatureSize();
+        sizes.setValues(List.of(Size.SMALL));
+        creature.setSizes(sizes);
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals("small", system.get("size"));
+        assertFalse(system.containsKey("sizeOptions"));
     }
 
     /** Владение инициативой из статблока добавляет бонус мастерства по опасности. */

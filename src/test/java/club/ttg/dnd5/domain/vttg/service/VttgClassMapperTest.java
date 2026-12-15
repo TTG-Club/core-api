@@ -32,6 +32,7 @@ import club.ttg.dnd5.domain.common.model.mechanics.ChoiceType;
 import club.ttg.dnd5.domain.common.model.mechanics.ClassSpellListGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
 import club.ttg.dnd5.domain.common.model.mechanics.MechanicChoice;
+import club.ttg.dnd5.domain.common.model.mechanics.SpellFilter;
 import club.ttg.dnd5.domain.common.model.mechanics.ProficiencyGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.ChoiceScaling;
 import club.ttg.dnd5.domain.common.model.mechanics.CounterRestMode;
@@ -902,6 +903,47 @@ class VttgClassMapperTest {
 
         JsonNode feature = json(ranger).get("features").get(0);
         assertEquals("[\"hunters-mark\"]", feature.get("grantedSpells").toString());
+    }
+
+    /**
+     * «Магические открытия» Коллегии знаний: выбор заклинаний умения подкласса едет в
+     * блоке даров с кругом по ячейкам и заменой при повышении уровня. Без них лист
+     * предложил бы любой круг и не дал бы заменить заклинание на новом уровне.
+     */
+    @Test
+    void exportsSlotLimitedChoiceWithLevelUpRechooseOfFeature() {
+        CharacterClass lore = baseClass("college-of-lore", "Коллегия знаний", "College of Lore");
+        ClassFeature discoveries = feature("magical-discoveries", 6, "Магические открытия",
+                "Вы изучаете 2 заклинания по своему выбору.");
+
+        SpellFilter filter = new SpellFilter();
+        filter.setMaxLevelFromSlots(Boolean.TRUE);
+        filter.setClasses(List.of(new EntityRef("cleric", "Жрец"), new EntityRef("druid", "Друид"),
+                new EntityRef("wizard", "Волшебник")));
+
+        MechanicChoice choice = new MechanicChoice();
+        choice.setKey("magical-discoveries");
+        choice.setType(ChoiceType.SPELL);
+        choice.setCount(2);
+        choice.setAlwaysPrepared(Boolean.TRUE);
+        choice.setRechooseOnLevelUp(Boolean.TRUE);
+        choice.setSpellFilter(filter);
+
+        ClassMechanics mechanics = new ClassMechanics();
+        mechanics.setChoices(List.of(choice));
+        discoveries.setMechanics(mechanics);
+        lore.setFeatures(List.of(discoveries));
+
+        JsonNode exported = json(lore).get("features").get(0).get("featData").get("choices").get(0);
+
+        assertEquals("spell", exported.get("type").asText());
+        assertEquals(2, exported.get("count").asInt());
+        assertTrue(exported.get("alwaysPrepared").asBoolean());
+        assertTrue(exported.get("rechooseOnLevelUp").asBoolean());
+        JsonNode spellFilter = exported.get("spellFilter");
+        assertTrue(spellFilter.get("fromSlots").asBoolean());
+        assertFalse(spellFilter.has("maxLevel"));
+        assertEquals(3, spellFilter.get("classKeys").size());
     }
 
     /**
@@ -1887,6 +1929,33 @@ class VttgClassMapperTest {
         fighter.setSubclasses(List.of(first, second));
 
         assertEquals(List.of("gladiator-phb", "gladiator-phb-2"), subclassKeys(json(fighter)));
+    }
+
+    /**
+     * Подкласс, привязанный к классу дополнительной связью, выгружается внутри его записи
+     * наравне с собственными; скрытый привязанный подкласс — нет.
+     */
+    @Test
+    void exportsSubclassesLinkedByAdditionalParent() {
+        CharacterClass paladin = baseClass("paladin", "Паладин", "Paladin");
+
+        CharacterClass devotion = baseClass("oath-of-devotion", "Клятва преданности", "Oath of Devotion");
+        devotion.setFeatures(List.of(feature("sacred-weapon", 3, "Священное оружие", "Свет.")));
+
+        CharacterClass silverHand = baseClass("silver-hand", "Серебряная длань", "Silver Hand");
+        silverHand.setSource(source("WOW"));
+        silverHand.setFeatures(List.of(feature("light-of-silver", 3, "Свет серебра", "Свет.")));
+
+        CharacterClass hidden = baseClass("hidden-order", "Скрытый орден", "Hidden Order");
+        hidden.setHiddenEntity(true);
+
+        paladin.setSubclasses(List.of(devotion));
+        paladin.setLinkedSubclasses(Set.of(silverHand, hidden));
+
+        JsonNode json = json(paladin);
+        assertEquals(List.of("oath-of-devotion", "silver-hand"), subclassKeys(json));
+        assertEquals("silver-hand",
+                subclassByKey(json, "silver-hand").get("features").get(0).get("subclassKey").asText());
     }
 
     /** Ключи подклассов записи в порядке выгрузки — без ключей вложенных умений. */
