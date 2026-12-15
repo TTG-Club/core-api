@@ -405,6 +405,36 @@ class InitiativeTrackerServiceTest {
     }
 
     @Test
+    void updateParticipantSetsTotalOutsideRollRange() {
+        // Зомби (бонус −2), призванный паладином, ходит на инициативе призывателя — 20,
+        // что бросок 1–20 + бонус дать не может.
+        InitiativeTracker tracker = anonymousTracker();
+        InitiativeParticipant participant = creatureParticipant("Зомби", 1);
+        participant.setInitiativeBonus(-2);
+        when(trackerRepository.findById(tracker.getId())).thenReturn(Optional.of(tracker));
+        when(participantRepository.findByIdAndTrackerId(participant.getId(), tracker.getId()))
+                .thenReturn(Optional.of(participant));
+        when(participantRepository.findAllByTrackerId(tracker.getId())).thenReturn(List.of(participant));
+        String key = tracker.getAccessKey().toString();
+
+        ParticipantUpdateRequest request = new ParticipantUpdateRequest();
+        request.setInitiativeTotal(20);
+        request.setInitiativeRoll(5);
+        service.updateParticipant(tracker.getId(), participant.getId(), request, key);
+
+        assertEquals(20, participant.getInitiativeTotal());
+        assertEquals(22, participant.getInitiativeRoll());
+        assertNotNull(participant.getTieRoll());
+
+        // Последующая правка бонуса сдвигает итог как обычно
+        ParticipantUpdateRequest bonus = new ParticipantUpdateRequest();
+        bonus.setInitiativeBonus(0);
+        service.updateParticipant(tracker.getId(), participant.getId(), bonus, key);
+
+        assertEquals(22, participant.getInitiativeTotal());
+    }
+
+    @Test
     void updateParticipantSetsAndClearsTemporaryHitPoints() {
         InitiativeTracker tracker = anonymousTracker();
         InitiativeParticipant participant = creatureParticipant("Гоблин 1", 1);
