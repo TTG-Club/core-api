@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-15-01-entity-base-url
+      author: Magistrus
+      comment: >
+        Версии записи: base_url — адрес записи того же раздела, на основе которой сделана
+        эта (паладин из WoW основан на паладине из PHB). Версии одной записи — она сама и
+        все записи с её адресом в base_url; цепочек нет. Колонка у всех таблиц записей
+        каталога (общий предок NamedEntity).
+      changes:
+        - sqlFile:
+            path: sql/15-01-entity-base-url.sql
+            relativeToChangelogFile: true
+            splitStatements: false

@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.magic.service;
 
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.item.model.Item;
 import club.ttg.dnd5.domain.item.repository.ItemRepository;
 import club.ttg.dnd5.domain.source.service.SourceService;
@@ -35,6 +36,7 @@ public class MagicItemServiceImpl implements MagicItemService {
     private final SourceService sourceService;
     private final ItemRepository itemRepository;
     private final EntityRevisionService revisionService;
+    private final EntityVersionService entityVersionService;
 
 
     @Override
@@ -93,6 +95,7 @@ public class MagicItemServiceImpl implements MagicItemService {
         magicItemRepository.flush();
         var entity = magicItemMapper.toEntity(request, source, linkedItems);
         String savedUrl = magicItemRepository.save(entity).getUrl();
+        entityVersionService.moveVersions(entity, url);
         revisionService.record(REVISION_ENTITY_TYPE, savedUrl, RevisionOperation.UPDATE, findFormByUrl(savedUrl));
         return savedUrl;
     }

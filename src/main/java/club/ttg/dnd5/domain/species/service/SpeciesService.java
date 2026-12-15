@@ -5,6 +5,7 @@ import club.ttg.dnd5.domain.common.model.mechanics.GrantedSpellRef;
 import club.ttg.dnd5.domain.common.model.mechanics.SenseGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.SheetModifiers;
 import club.ttg.dnd5.domain.common.service.GrantedSpellResolver;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.species.model.mechanics.SpeciesMechanics;
 import club.ttg.dnd5.domain.source.service.SourceSavedFilterService;
 import club.ttg.dnd5.domain.source.service.SourceService;
@@ -63,6 +64,7 @@ public class SpeciesService {
     private final SpellRepository spellRepository;
     private final SpellMapper spellMapper;
     private final GrantedSpellResolver grantedSpellResolver;
+    private final EntityVersionService entityVersionService;
 
     public boolean exists(String url) {
         return speciesRepository.existsById(url);
@@ -257,6 +259,7 @@ public class SpeciesService {
         speciesRepository.deleteById(oldUrl);
         speciesRepository.flush();
         String url = saveSpecies(request).getUrl();
+        entityVersionService.moveVersions(findByUrl(url), oldUrl);
         revisionService.record(REVISION_ENTITY_TYPE, url, RevisionOperation.UPDATE, findFormByUrl(url));
         return url;
     }

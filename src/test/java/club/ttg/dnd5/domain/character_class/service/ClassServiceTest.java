@@ -11,6 +11,7 @@ import club.ttg.dnd5.domain.character_class.rest.mapper.ClassMapper;
 import club.ttg.dnd5.domain.common.repository.GalleryRepository;
 import club.ttg.dnd5.domain.common.rest.mapper.EquipmentMapping;
 import club.ttg.dnd5.domain.common.url.EntityUrlHistoryRegistry;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.item.service.EquipmentNameResolver;
 import club.ttg.dnd5.domain.revision.service.EntityRevisionService;
 import club.ttg.dnd5.domain.source.service.SourceSavedFilterService;
@@ -64,7 +65,8 @@ class ClassServiceTest {
             equipmentMapping,
             grantedSpellResolver,
             mock(ClassListItemRepository.class),
-            urlHistory
+            urlHistory,
+            mock(EntityVersionService.class)
     );
 
     @Test

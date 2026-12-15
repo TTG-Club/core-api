@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.background.service;
 
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.background.model.Background;
 import club.ttg.dnd5.domain.background.repository.BackgroundRepository;
 import club.ttg.dnd5.domain.background.rest.dto.BackgroundRequest;
@@ -10,6 +11,7 @@ import club.ttg.dnd5.domain.common.rest.dto.NameRequest;
 import club.ttg.dnd5.domain.common.rest.dto.SourceRequest;
 import club.ttg.dnd5.domain.common.rest.mapper.EquipmentMappingImpl;
 import club.ttg.dnd5.domain.common.service.GrantedSpellResolver;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.dto.base.mapping.BaseMappingImpl;
 import club.ttg.dnd5.domain.feat.repository.FeatRepository;
 import club.ttg.dnd5.domain.item.service.EquipmentNameResolver;
@@ -30,6 +32,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -58,7 +61,8 @@ class BackgroundServiceImplTest {
     @BeforeEach
     void setUp() {
         BackgroundMapper backgroundMapper =
-                new BackgroundMapperImpl(new EquipmentMappingImpl(), new BaseMappingImpl());
+                new BackgroundMapperImpl(new EquipmentMappingImpl(), new BaseMappingImpl(),
+                    new EntityBaseUrlMapping(new EntityVersionService(null)));
         backgroundService = new BackgroundServiceImpl(
                 backgroundQueryDslSearchService,
                 backgroundRepository,
@@ -68,7 +72,8 @@ class BackgroundServiceImplTest {
                 revisionService,
                 equipmentNameResolver,
                 backgroundRefNameResolver,
-                grantedSpellResolver
+                grantedSpellResolver,
+                mock(EntityVersionService.class)
         );
     }
 

@@ -8,6 +8,7 @@ import club.ttg.dnd5.domain.background.rest.dto.BackgroundSelectResponse;
 import club.ttg.dnd5.domain.background.rest.dto.BackgroundShortResponse;
 import club.ttg.dnd5.domain.background.rest.mapper.BackgroundMapper;
 import club.ttg.dnd5.domain.common.service.GrantedSpellResolver;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.feat.model.mechanics.FeatMechanics;
 import club.ttg.dnd5.domain.common.rest.dto.FeatSpellListGroupResponse;
 import club.ttg.dnd5.domain.common.rest.dto.GrantedSpellResponse;
@@ -47,6 +48,7 @@ public class BackgroundServiceImpl implements BackgroundService {
     private final EquipmentNameResolver equipmentNameResolver;
     private final BackgroundRefNameResolver backgroundRefNameResolver;
     private final GrantedSpellResolver grantedSpellResolver;
+    private final EntityVersionService entityVersionService;
 
 
     @Override
@@ -128,6 +130,7 @@ public class BackgroundServiceImpl implements BackgroundService {
         backgroundRepository.deleteById(url);
         backgroundRepository.flush();
         Background saved = backgroundRepository.save(backgroundMapper.toEntity(request, feat, source));
+        entityVersionService.moveVersions(saved, url);
         revisionService.record(REVISION_ENTITY_TYPE, saved.getUrl(), RevisionOperation.UPDATE,
                 backgroundMapper.toRequest(saved));
         return saved.getUrl();

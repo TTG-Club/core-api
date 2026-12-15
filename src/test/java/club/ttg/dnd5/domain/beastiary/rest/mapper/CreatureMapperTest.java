@@ -14,6 +14,7 @@ import club.ttg.dnd5.domain.common.dictionary.Ability;
 import club.ttg.dnd5.domain.common.dictionary.Alignment;
 import club.ttg.dnd5.domain.common.dictionary.CreatureType;
 import club.ttg.dnd5.domain.common.dictionary.RechargeType;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.dto.base.mapping.BaseMapping;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +32,9 @@ class CreatureMapperTest {
 
     @Mock
     private BaseMapping baseMapping;
+
+    @Mock
+    private EntityBaseUrlMapping entityBaseUrlMapping;
 
     @InjectMocks
     private CreatureMapperImpl mapper;

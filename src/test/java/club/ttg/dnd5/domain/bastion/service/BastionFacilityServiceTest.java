@@ -8,6 +8,7 @@ import club.ttg.dnd5.domain.bastion.repository.BastionFacilityRepository;
 import club.ttg.dnd5.domain.bastion.rest.dto.BastionFacilityDetailResponse;
 import club.ttg.dnd5.domain.bastion.rest.dto.BastionFacilityRequest;
 import club.ttg.dnd5.domain.bastion.rest.mapper.BastionFacilityMapper;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.item.repository.ItemRepository;
 import club.ttg.dnd5.domain.revision.service.EntityRevisionService;
 import club.ttg.dnd5.domain.source.service.SourceService;
@@ -34,7 +35,8 @@ class BastionFacilityServiceTest {
             mapper,
             mock(BastionFacilityQueryDslSearchService.class),
             mock(EntityRevisionService.class),
-            new FacilityChoiceOptions(mock(ItemRepository.class)));
+            new FacilityChoiceOptions(mock(ItemRepository.class)),
+            mock(EntityVersionService.class));
 
     @BeforeEach
     void stubMapper() {

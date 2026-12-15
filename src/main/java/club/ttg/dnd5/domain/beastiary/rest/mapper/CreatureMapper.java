@@ -16,6 +16,7 @@ import club.ttg.dnd5.domain.beastiary.rest.dto.AbilityResponse;
 import club.ttg.dnd5.domain.beastiary.rest.dto.BonusDto;
 import club.ttg.dnd5.domain.beastiary.rest.dto.CreatureRequest;
 import club.ttg.dnd5.domain.beastiary.service.CreatureInitiativeCalculator;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.common.dictionary.ChallengeRating;
 import club.ttg.dnd5.domain.common.dictionary.Condition;
@@ -50,7 +51,8 @@ import org.mapstruct.ReportingPolicy;
                 ActionMapper.class,
                 TraitMapper.class,
                 BaseMapping.class,
-                LegendaryMapper.class
+                LegendaryMapper.class,
+                EntityBaseUrlMapping.class
         })
 public interface CreatureMapper {
     @BaseMapping.BaseSourceMapping

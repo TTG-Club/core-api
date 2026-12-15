@@ -5,6 +5,7 @@ import club.ttg.dnd5.domain.character_class.model.CharacterClass;
 import club.ttg.dnd5.domain.common.model.EntityRef;
 import club.ttg.dnd5.domain.common.model.mechanics.ClassSpellListGrant;
 import club.ttg.dnd5.domain.common.service.GrantedSpellResolver;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.spell.repository.SpellClassAffiliationRow;
 import club.ttg.dnd5.domain.spell.rest.dto.SpellAffiliationDto;
 import club.ttg.dnd5.domain.spell.service.SpellShortAssembler;
@@ -39,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -83,7 +85,8 @@ class FeatGrantedSpellsTest {
         service = new FeatServiceImpl(featRepository, backgroundRepository, featQueryDslSearchService,
                 sourceService, featMapper, new GrantedSpellResolver(spellRepository, spellMapper,
                         new SpellShortAssembler(spellRepository, spellMapper)),
-                revisionService);
+                revisionService,
+                mock(EntityVersionService.class));
     }
 
     @Test

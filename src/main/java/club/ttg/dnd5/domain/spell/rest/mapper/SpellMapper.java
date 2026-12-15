@@ -2,6 +2,7 @@ package club.ttg.dnd5.domain.spell.rest.mapper;
 
 import club.ttg.dnd5.domain.character_class.model.CharacterClass;
 import club.ttg.dnd5.domain.common.model.NamedEntity;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.feat.model.Feat;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.species.model.Species;
@@ -41,7 +42,7 @@ import java.util.stream.Collectors;
 
 @Mapper(
         unmappedTargetPolicy = ReportingPolicy.IGNORE,
-        uses = {SpellComponentsMapper.class, BaseMapping.class},
+        uses = {SpellComponentsMapper.class, BaseMapping.class, EntityBaseUrlMapping.class},
         componentModel = "spring"
 )
 public interface SpellMapper
