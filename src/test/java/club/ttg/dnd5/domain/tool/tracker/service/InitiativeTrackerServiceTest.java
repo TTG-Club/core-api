@@ -6,6 +6,7 @@ import club.ttg.dnd5.domain.beastiary.model.CreatureAbility;
 import club.ttg.dnd5.domain.beastiary.model.CreatureInitiative;
 import club.ttg.dnd5.domain.beastiary.repository.CreatureRepository;
 import club.ttg.dnd5.domain.tool.tracker.model.InitiativeParticipant;
+import club.ttg.dnd5.domain.tool.tracker.model.ParticipantCondition;
 import club.ttg.dnd5.domain.tool.tracker.model.InitiativeTracker;
 import club.ttg.dnd5.domain.tool.tracker.model.ParticipantType;
 import club.ttg.dnd5.domain.tool.tracker.model.TrackerStatus;
@@ -402,6 +403,26 @@ class InitiativeTrackerServiceTest {
         service.updateParticipant(tracker.getId(), participant.getId(), request, tracker.getAccessKey().toString());
 
         assertTrue(participant.isDead());
+    }
+
+    @Test
+    void updateParticipantKeepsArmorClassModifierOfCondition() {
+        // «Изменение КД» на 3 до снятия: сервер хранит число эффекта, не толкуя его.
+        InitiativeTracker tracker = anonymousTracker();
+        InitiativeParticipant participant = creatureParticipant("Гоблин 1", 1);
+        when(trackerRepository.findById(tracker.getId())).thenReturn(Optional.of(tracker));
+        when(participantRepository.findByIdAndTrackerId(participant.getId(), tracker.getId()))
+                .thenReturn(Optional.of(participant));
+        when(participantRepository.findAllByTrackerId(tracker.getId())).thenReturn(List.of(participant));
+
+        ParticipantUpdateRequest request = new ParticipantUpdateRequest();
+        request.setConditions(List.of(
+                new ParticipantCondition("ac-modifier", null, "turn-start", 3),
+                new ParticipantCondition("shielded", 2, "turn-start")));
+        service.updateParticipant(tracker.getId(), participant.getId(), request, tracker.getAccessKey().toString());
+
+        assertEquals(3, participant.getConditions().getFirst().getValue());
+        assertNull(participant.getConditions().getLast().getValue());
     }
 
     @Test
