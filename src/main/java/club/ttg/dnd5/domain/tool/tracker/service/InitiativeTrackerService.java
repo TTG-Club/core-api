@@ -190,7 +190,11 @@ public class InitiativeTrackerService {
         if (request.getInitiativeBonus() != null) {
             participant.setInitiativeBonus(request.getInitiativeBonus());
         }
-        if (request.getInitiativeRoll() != null) {
+        if (request.getInitiativeTotal() != null) {
+            // Итог задан напрямую: бросок выводится из него, чтобы итог оставался «бросок + бонус»
+            // и последующая правка бонуса сдвигала его как обычно. Бросок может выйти за 1–20.
+            participant.setInitiativeRoll(request.getInitiativeTotal() - participant.getInitiativeBonus());
+        } else if (request.getInitiativeRoll() != null) {
             participant.setInitiativeRoll(request.getInitiativeRoll());
         }
         if (request.getDead() != null) {
