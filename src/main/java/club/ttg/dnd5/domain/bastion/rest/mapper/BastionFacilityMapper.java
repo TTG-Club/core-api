@@ -11,6 +11,7 @@ import club.ttg.dnd5.domain.bastion.rest.dto.BastionFacilityRequest;
 import club.ttg.dnd5.domain.bastion.rest.dto.BastionFacilityShortResponse;
 import club.ttg.dnd5.domain.bastion.rest.dto.BastionLabel;
 import club.ttg.dnd5.domain.bastion.rest.dto.FacilitySpaceResponse;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.dto.base.mapping.BaseMapping;
 import org.mapstruct.AfterMapping;
@@ -20,7 +21,7 @@ import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 import org.mapstruct.ReportingPolicy;
 
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {BaseMapping.class})
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {BaseMapping.class, EntityBaseUrlMapping.class})
 public interface BastionFacilityMapper {
 
     @BaseMapping.BaseShortResponseNameMapping

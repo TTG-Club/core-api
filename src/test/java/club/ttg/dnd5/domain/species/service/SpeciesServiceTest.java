@@ -3,6 +3,7 @@ package club.ttg.dnd5.domain.species.service;
 import club.ttg.dnd5.domain.common.service.GrantedSpellResolver;
 
 import club.ttg.dnd5.domain.common.rest.dto.SourceRequest;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.revision.service.EntityRevisionService;
 import club.ttg.dnd5.domain.source.service.SourceSavedFilterService;
 import club.ttg.dnd5.domain.source.service.SourceService;
@@ -46,7 +47,8 @@ class SpeciesServiceTest
             revisionService,
             spellRepository,
             spellMapper,
-            grantedSpellResolver
+            grantedSpellResolver,
+            mock(EntityVersionService.class)
     );
 
     @Test

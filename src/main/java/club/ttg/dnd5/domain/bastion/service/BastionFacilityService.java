@@ -10,6 +10,7 @@ import club.ttg.dnd5.domain.bastion.rest.dto.BastionFacilityRequest;
 import club.ttg.dnd5.domain.bastion.rest.dto.BastionFacilityShortResponse;
 import club.ttg.dnd5.domain.bastion.rest.mapper.BastionFacilityMapper;
 import club.ttg.dnd5.domain.common.rest.dto.SourceRequest;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.revision.model.RevisionOperation;
 import club.ttg.dnd5.domain.revision.service.EntityRevisionService;
 import club.ttg.dnd5.domain.source.model.Source;
@@ -37,6 +38,7 @@ public class BastionFacilityService {
     private final BastionFacilityQueryDslSearchService searchService;
     private final EntityRevisionService revisionService;
     private final FacilityChoiceOptions choiceOptions;
+    private final EntityVersionService entityVersionService;
 
     public List<BastionFacilityShortResponse> search(final BastionFacilityQueryRequest request) {
         var predicate = BastionFacilityPredicateBuilder.build(request);
@@ -100,7 +102,9 @@ public class BastionFacilityService {
         }
         facilityRepository.deleteById(url);
         facilityRepository.flush();
-        String savedUrl = facilityRepository.save(facilityMapper.toEntity(request, source)).getUrl();
+        BastionFacility renamed = facilityRepository.save(facilityMapper.toEntity(request, source));
+        entityVersionService.moveVersions(renamed, url);
+        String savedUrl = renamed.getUrl();
         revisionService.record(REVISION_ENTITY_TYPE, savedUrl, RevisionOperation.UPDATE, findFormByUrl(savedUrl));
         return savedUrl;
     }

@@ -2,6 +2,7 @@ package club.ttg.dnd5.domain.feat.service;
 
 import club.ttg.dnd5.domain.background.repository.BackgroundRepository;
 import club.ttg.dnd5.domain.common.service.GrantedSpellResolver;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.feat.model.FeatCategory;
 import club.ttg.dnd5.domain.feat.model.mechanics.FeatMechanics;
 import club.ttg.dnd5.domain.common.model.mechanics.SpellListExpansion;
@@ -48,6 +49,7 @@ public class FeatServiceImpl implements FeatService {
     private final FeatMapper featMapper;
     private final GrantedSpellResolver grantedSpellResolver;
     private final EntityRevisionService revisionService;
+    private final EntityVersionService entityVersionService;
 
     @Override
     public FeatDetailResponse getFeat(final String featUrl) {
@@ -171,6 +173,7 @@ public class FeatServiceImpl implements FeatService {
         var feat = featMapper.toEntity(request, book);
         featRepository.saveAndFlush(feat);
         backgroundRepository.repointFeat(featUrl, feat.getUrl());
+        entityVersionService.moveVersions(feat, featUrl);
         featRepository.deleteById(featUrl);
         revisionService.record(REVISION_ENTITY_TYPE, feat.getUrl(), RevisionOperation.UPDATE,
                 findFormByUrl(feat.getUrl()));

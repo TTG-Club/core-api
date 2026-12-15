@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.glossary.service;
 
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.source.service.SourceService;
 import club.ttg.dnd5.domain.common.rest.dto.SourceRequest;
@@ -34,6 +35,7 @@ public class GlossaryService {
     private final GlossaryMapper glossaryMapper;
     private final GlossaryQueryDslSearchService glossaryQueryDslSearchService;
     private final EntityRevisionService revisionService;
+    private final EntityVersionService entityVersionService;
 
     public List<GlossaryShortResponse> search(final GlossaryQueryRequest request) {
         var predicate = GlossaryPredicateBuilder.build(request);
@@ -86,7 +88,9 @@ public class GlossaryService {
         }
         glossaryRepository.deleteById(url);
         glossaryRepository.flush();
-        String savedUrl = glossaryRepository.save(glossaryMapper.toEntity(request, source)).getUrl();
+        Glossary renamed = glossaryRepository.save(glossaryMapper.toEntity(request, source));
+        entityVersionService.moveVersions(renamed, url);
+        String savedUrl = renamed.getUrl();
         revisionService.record(REVISION_ENTITY_TYPE, savedUrl, RevisionOperation.UPDATE, findFormByUrl(savedUrl));
         return savedUrl;
     }

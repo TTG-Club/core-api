@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.beastiary.service;
 
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.item.service.EquipmentNameResolver;
 import club.ttg.dnd5.domain.beastiary.model.Creature;
 import club.ttg.dnd5.domain.beastiary.repository.CreatureRepository;
@@ -47,6 +48,7 @@ public class CreatureServiceImpl implements CreatureService {
     private final FilterHashService filterHashService;
     private final EntityRevisionService revisionService;
     private final EquipmentNameResolver equipmentNameResolver;
+    private final EntityVersionService entityVersionService;
 
     @Override
     public Boolean existOrThrow(final String url) {
@@ -234,6 +236,7 @@ public class CreatureServiceImpl implements CreatureService {
         saveGallery(request.getUrl(), request.getGallery());
         persistTagHash(creature);
         String savedUrl = creatureRepository.save(creature).getUrl();
+        entityVersionService.moveVersions(creature, url);
         revisionService.record(REVISION_ENTITY_TYPE, savedUrl, RevisionOperation.UPDATE, findFormByUrl(savedUrl));
         return savedUrl;
     }

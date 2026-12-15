@@ -30,4 +30,6 @@ public abstract class BaseRequest extends TagType.BaseUrl {
     private SourceRequest source;
     @Schema(description = "версия SRD, например \"5.1\"")
     private String srdVersion;
+    @Schema(description = "адрес записи того же раздела, версией которой является эта; пусто — записи сама по себе")
+    private String baseUrl;
 }

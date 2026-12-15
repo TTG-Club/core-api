@@ -1,6 +1,7 @@
 package club.ttg.dnd5.domain.magic.rest.mapper;
 
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.item.model.weapon.DamagePart;
 import club.ttg.dnd5.domain.magic.model.MagicItem;
 import club.ttg.dnd5.domain.magic.model.mechanics.MagicItemActivation;
@@ -29,6 +30,9 @@ class MagicItemMechanicsMappingTest {
 
     @Mock
     private BaseMapping baseMapping;
+
+    @Mock
+    private EntityBaseUrlMapping entityBaseUrlMapping;
 
     @InjectMocks
     private MagicItemMapperImpl mapper;

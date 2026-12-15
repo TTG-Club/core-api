@@ -50,6 +50,15 @@ public abstract class NamedEntity extends Timestamped implements Persistable<Str
     @Column(name = "is_hidden_entity")
     private boolean isHiddenEntity = false;
 
+    /**
+     * Адрес записи того же раздела, на основе которой сделана эта: паладин из WoW основан
+     * на паладине из PHB. Версии одной записи — она сама и все записи с её адресом здесь;
+     * цепочек нет, у основы своего {@code baseUrl} не бывает. {@code null} — запись сама
+     * по себе или сама основа. Проверяет и приводит к основе {@code EntityVersionService}.
+     */
+    @Column(name = "base_url")
+    private String baseUrl;
+
     /** Версия SRD, например "5.1"; {@code null} — сущность не входит в SRD. */
     @Column(name = "srd_version")
     private String srdVersion;
@@ -66,6 +75,16 @@ public abstract class NamedEntity extends Timestamped implements Persistable<Str
     public void setSrdVersion(String srdVersion) {
         String trimmed = srdVersion == null ? null : srdVersion.trim();
         this.srdVersion = trimmed == null || trimmed.isEmpty() ? null : trimmed;
+    }
+
+    /**
+     * Пустая строка из формы означает «основы нет», как и у {@link #setSrdVersion(String)}.
+     *
+     * @param baseUrl адрес основы; пустая строка и пробелы трактуются как её отсутствие
+     */
+    public void setBaseUrl(String baseUrl) {
+        String trimmed = baseUrl == null ? null : baseUrl.trim();
+        this.baseUrl = trimmed == null || trimmed.isEmpty() ? null : trimmed;
     }
 
     @Override

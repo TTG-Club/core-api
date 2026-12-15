@@ -3,6 +3,7 @@ package club.ttg.dnd5.domain.feat.rest.mapper;
 import club.ttg.dnd5.domain.common.dictionary.Ability;
 import club.ttg.dnd5.domain.common.model.AbilityBonus;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.feat.model.Feat;
 import club.ttg.dnd5.domain.feat.rest.dto.FeatRequest;
 import club.ttg.dnd5.domain.feat.model.mechanics.FeatMechanics;
@@ -25,6 +26,9 @@ class FeatMapperTest {
 
     @Mock
     private BaseMapping baseMapping;
+
+    @Mock
+    private EntityBaseUrlMapping entityBaseUrlMapping;
 
     @InjectMocks
     private FeatMapperImpl mapper;

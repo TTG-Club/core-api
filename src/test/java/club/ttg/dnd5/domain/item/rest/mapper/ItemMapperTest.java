@@ -2,6 +2,7 @@ package club.ttg.dnd5.domain.item.rest.mapper;
 
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.common.model.EquipmentItem;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.item.model.Item;
 import club.ttg.dnd5.domain.item.model.ItemContainer;
 import club.ttg.dnd5.domain.item.model.ItemType;
@@ -39,6 +40,9 @@ class ItemMapperTest {
 
     @Mock
     private BaseMapping baseMapping;
+
+    @Mock
+    private EntityBaseUrlMapping entityBaseUrlMapping;
 
     @InjectMocks
     private ItemMapperImpl mapper;

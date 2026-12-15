@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.item.service;
 
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.item.rest.dto.ItemQueryRequest;
 import club.ttg.dnd5.domain.source.service.SourceService;
 import club.ttg.dnd5.domain.item.model.*;
@@ -30,6 +31,7 @@ public class ItemServiceImpl implements ItemService {
     private final ItemMapper itemMapper;
     private final EntityRevisionService revisionService;
     private final EquipmentNameResolver equipmentNameResolver;
+    private final EntityVersionService entityVersionService;
 
     @Override
     public boolean existOrThrow(final String url) {
@@ -79,7 +81,9 @@ public class ItemServiceImpl implements ItemService {
         exist(request.getUrl());
         itemRepository.deleteById(itemUrl);
         itemRepository.flush();
-        String url = itemRepository.save(itemMapper.toEntity(request, source)).getUrl();
+        Item renamed = itemRepository.save(itemMapper.toEntity(request, source));
+        entityVersionService.moveVersions(renamed, itemUrl);
+        String url = renamed.getUrl();
         revisionService.record(REVISION_ENTITY_TYPE, url, RevisionOperation.UPDATE, findFormByUrl(url));
         return url;
     }

@@ -5,7 +5,6 @@ import club.ttg.dnd5.exception.EntityExistException;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,26 +24,12 @@ public class CatalogUrlGuard {
         if (registry == null || !(entity instanceof NamedEntity named) || named.getUrl() == null) {
             return;
         }
-        Table table = tableOf(entity.getClass());
-        if (table == null) {
-            return;
-        }
-        CatalogTables.section(table.name()).ifPresent(section -> {
+        CatalogTables.tableOf(entity.getClass()).flatMap(CatalogTables::section).ifPresent(section -> {
             if (registry.isOldUrl(section, named.getUrl())) {
                 throw new EntityExistException(String.format(
                         "Адрес %s числится прежним у другой записи: по нему открывается она", named.getUrl()));
             }
         });
-    }
-
-    private static Table tableOf(Class<?> type) {
-        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
-            Table table = current.getAnnotation(Table.class);
-            if (table != null) {
-                return table;
-            }
-        }
-        return null;
     }
 
     /** Подключает реестр прежних адресов к слушателю. */

@@ -6,6 +6,7 @@ import club.ttg.dnd5.domain.character_class.rest.dto.ClassFeatureOptionDto;
 import club.ttg.dnd5.domain.common.rest.dto.FeatSpellListGroupResponse;
 import club.ttg.dnd5.domain.common.rest.dto.GrantedSpellResponse;
 import club.ttg.dnd5.domain.common.service.GrantedSpellResolver;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.spell.rest.dto.SpellShortResponse;
 import java.util.Collection;
 import java.util.Objects;
@@ -81,6 +82,7 @@ public class ClassService {
     private final GrantedSpellResolver grantedSpellResolver;
     private final ClassListItemRepository classListItemRepository;
     private final EntityUrlHistoryRegistry urlHistory;
+    private final EntityVersionService entityVersionService;
 
     public List<ClassShortResponse> search(ClassQueryRequest request) {
         var predicate = ClassPredicateBuilder.build(request);
@@ -177,6 +179,7 @@ public class ClassService {
             saved.setParentUrl(request.getParentUrl());
             saved.setAdditionalParents(additionalParents);
             CharacterClass renamed = classRepository.save(saved);
+            entityVersionService.moveVersions(renamed, url);
             linkedSubclasses.forEach(subclass -> subclass.getAdditionalParents().add(renamed));
         } else {
             existingClass.setParentUrl(request.getParentUrl());

@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.character_class.rest.mapper;
 
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.character_class.model.*;
 import club.ttg.dnd5.domain.character_class.rest.dto.*;
@@ -31,7 +32,7 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-@Mapper(unmappedTargetPolicy = ReportingPolicy.ERROR, uses = {BaseMapping.class, EquipmentMapping.class}, componentModel = "spring")
+@Mapper(unmappedTargetPolicy = ReportingPolicy.ERROR, uses = {BaseMapping.class, EquipmentMapping.class, EntityBaseUrlMapping.class}, componentModel = "spring")
 public interface ClassMapper
 {
     @Named("toShortResponse")

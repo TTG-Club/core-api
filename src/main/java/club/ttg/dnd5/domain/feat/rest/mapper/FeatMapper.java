@@ -3,6 +3,7 @@ package club.ttg.dnd5.domain.feat.rest.mapper;
 import club.ttg.dnd5.domain.background.model.Background;
 import club.ttg.dnd5.domain.common.dictionary.Ability;
 import club.ttg.dnd5.domain.common.model.AbilityBonus;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.feat.rest.dto.FeatSelectResponse;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.feat.model.Feat;
@@ -25,7 +26,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {BaseMapping.class})
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {BaseMapping.class, EntityBaseUrlMapping.class})
 public interface FeatMapper {
 
     @BaseMapping.BaseShortResponseNameMapping

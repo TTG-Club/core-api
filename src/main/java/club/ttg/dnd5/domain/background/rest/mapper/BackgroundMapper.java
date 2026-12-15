@@ -5,6 +5,7 @@ import club.ttg.dnd5.domain.background.rest.dto.BackgroundRequest;
 import club.ttg.dnd5.domain.background.model.Background;
 import club.ttg.dnd5.domain.background.rest.dto.BackgroundSelectResponse;
 import club.ttg.dnd5.domain.background.rest.dto.BackgroundShortResponse;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.common.dictionary.Ability;
 import club.ttg.dnd5.domain.common.dictionary.Skill;
@@ -24,7 +25,7 @@ import java.util.stream.Collectors;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE,
-        uses = {EquipmentMapping.class, BaseMapping.class},
+        uses = {EquipmentMapping.class, BaseMapping.class, EntityBaseUrlMapping.class},
         componentModel = "spring",
         injectionStrategy = InjectionStrategy.CONSTRUCTOR)
 public interface BackgroundMapper {
@@ -69,6 +70,7 @@ public interface BackgroundMapper {
     @Mapping(source = "request.abilityScores", target = "abilities")
     @Mapping(source = "request.skillsProficiencies", target = "skillProficiencies")
     @Mapping(source = "request.srdVersion", target = "srdVersion")
+    @Mapping(source = "request.baseUrl", target = "baseUrl")
     @Mapping(source = "feat", target = "feat")
     @Mapping(source = "source", target = "source")
     @Mapping(source = "request.mechanics", target = "mechanics")
@@ -86,6 +88,7 @@ public interface BackgroundMapper {
     @Mapping(source = "request.abilityScores", target = "abilities")
     @Mapping(source = "request.skillsProficiencies", target = "skillProficiencies")
     @Mapping(source = "request.srdVersion", target = "srdVersion")
+    @Mapping(source = "request.baseUrl", target = "baseUrl")
     @Mapping(source = "feat", target = "feat")
     @Mapping(source = "source", target = "source")
     @Mapping(source = "request.mechanics", target = "mechanics")

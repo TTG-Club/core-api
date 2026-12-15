@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.glossary.rest.mapper;
 
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.glossary.model.Glossary;
 import club.ttg.dnd5.domain.glossary.rest.dto.GlossaryDetailedResponse;
@@ -21,7 +22,7 @@ import java.util.Collections;
 
 import org.mapstruct.ReportingPolicy;
 
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring")
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {EntityBaseUrlMapping.class})
 public interface GlossaryMapper {
 
     @BaseMapping.BaseShortResponseNameMapping

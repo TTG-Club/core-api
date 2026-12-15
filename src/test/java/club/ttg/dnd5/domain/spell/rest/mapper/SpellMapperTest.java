@@ -1,6 +1,7 @@
 package club.ttg.dnd5.domain.spell.rest.mapper;
 
 import club.ttg.dnd5.domain.character_class.model.CharacterClass;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.spell.model.Spell;
 import club.ttg.dnd5.domain.spell.model.SpellEffect;
 import club.ttg.dnd5.domain.spell.model.SpellSchool;
@@ -27,6 +28,9 @@ class SpellMapperTest
 
     @Mock
     private BaseMapping baseMapping;
+
+    @Mock
+    private EntityBaseUrlMapping entityBaseUrlMapping;
 
     @InjectMocks
     private SpellMapperImpl mapper;
