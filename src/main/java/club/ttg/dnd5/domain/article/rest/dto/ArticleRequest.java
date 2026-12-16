@@ -65,6 +65,12 @@ public class ArticleRequest {
             + "Актуально для неактивной опубликованной записи (draft=false, active=false); к черновику не относится.")
     private boolean accessibleByLink;
 
+    @Nullable
+    @Schema(description = "Показывать на сайте. false — запись публикуется только в отмеченные соцсети "
+            + "(Telegram, Discord, VK), в ленту сайта не попадает и по адресу на сайте не открывается "
+            + "(если не включён accessibleByLink). null или не передано — true.")
+    private Boolean publishToSite;
+
     @Schema(description = "Опубликовать в Telegram-канал. true — при публикации (сейчас или по наступлении даты) "
             + "запись один раз уйдёт в канал, если интеграция включена глобально. false — в канал не отправлять.")
     private boolean publishToTelegram;

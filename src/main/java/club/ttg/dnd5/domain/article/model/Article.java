@@ -94,6 +94,15 @@ public class Article extends Timestamped {
     private boolean accessibleByLink;
 
     /**
+     * Показывать ли запись на сайте (лента, страница новости). false — запись живёт только в
+     * соцсетях (Telegram, Discord, VK): уходит туда по своим галочкам как обычно, но в ленту сайта
+     * не попадает и по адресу на сайте не открывается (если не включён {@code accessibleByLink}).
+     * По умолчанию true.
+     */
+    @Column(nullable = false)
+    private boolean publishToSite = true;
+
+    /**
      * Пожелание автора отправить запись в Telegram-канал. Управляется галочкой в админке.
      * Постится только при publishToTelegram=true И включённой глобально интеграции, один раз
      * при попадании записи в общий доступ (см. {@code telegramPostedAt}).
@@ -259,7 +268,7 @@ public class Article extends Timestamped {
     private Set<String> tags = new LinkedHashSet<>();
 
     /**
-     * Вычисляемый статус: черновик / запланирована / активна / неактивна.
+     * Вычисляемый статус: черновик / запланирована / активна / только в соцсетях / неактивна.
      */
     @Transient
     public ArticleStatus getStatus() {
@@ -271,6 +280,9 @@ public class Article extends Timestamped {
         }
         if (publishDateTime != null && publishDateTime.isAfter(Instant.now())) {
             return ArticleStatus.SCHEDULED;
+        }
+        if (!publishToSite) {
+            return ArticleStatus.SOCIAL_ONLY;
         }
         return ArticleStatus.ACTIVE;
     }

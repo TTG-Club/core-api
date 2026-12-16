@@ -64,6 +64,9 @@ public class ArticleShortResponse {
     @Schema(description = "Доступна по прямой ссылке даже если не опубликована")
     private boolean accessibleByLink;
 
+    @Schema(description = "Показывается на сайте. false — запись опубликована только в соцсетях")
+    private boolean publishToSite;
+
     @Schema(description = "Cсылка на превью-изображение")
     @Nullable
     private String previewImageUrl;
