@@ -131,6 +131,7 @@ public class ArticleService {
      */
     private void applyPublication(Article article, ArticleRequest request) {
         if (request.isDraft()) {
+            article.setPublishToSite(!Boolean.FALSE.equals(request.getPublishToSite()));
             article.setDraft(true);
             article.setActive(false);
             article.setPublishDateTime(request.getPublishDateTime());
@@ -138,6 +139,7 @@ public class ArticleService {
         }
         article.setDraft(false);
         article.setActive(request.isActive());
+        article.setPublishToSite(!Boolean.FALSE.equals(request.getPublishToSite()));
         if (request.isActive()) {
             if (request.getPublishDateTime() != null) {
                 article.setPublishDateTime(request.getPublishDateTime());
@@ -322,10 +324,11 @@ public class ArticleService {
     }
 
     /**
-     * Публичная выдача: возвращает запись только если она не удалена и уже опубликована.
+     * Публичная выдача на сайте: возвращает запись только если она не удалена, уже опубликована и
+     * показывается на сайте (запись «только в соцсетях» — лишь при включённом accessibleByLink).
      */
     public ArticleDetailedResponse findByUrl(String url) {
-        Article article = articleRepository.findAccessibleByUrl(url, Instant.now())
+        Article article = articleRepository.findAccessibleOnSiteByUrl(url, Instant.now())
                 .orElseThrow(() -> new EntityNotFoundException(String.format("Статья / новость с url %s не существует", url)));
         return articleMapper.toDetailedResponse(article);
     }

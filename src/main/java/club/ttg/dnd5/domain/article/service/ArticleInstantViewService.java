@@ -104,8 +104,11 @@ public class ArticleInstantViewService {
         if (StringUtils.hasText(content)) {
             html.append("<div class=\"content\">").append(content).append("</div>");
         }
-        html.append("<p class=\"source\"><a href=\"").append(escape(siteUrl)).append("\">Читать на сайте</a></p>")
-                .append("</article></body></html>");
+        // Запись «только в соцсетях» на сайте не открывается — ссылку на неё не даём.
+        if (article.isPublishToSite() || article.isAccessibleByLink()) {
+            html.append("<p class=\"source\"><a href=\"").append(escape(siteUrl)).append("\">Читать на сайте</a></p>");
+        }
+        html.append("</article></body></html>");
         return html.toString();
     }
 

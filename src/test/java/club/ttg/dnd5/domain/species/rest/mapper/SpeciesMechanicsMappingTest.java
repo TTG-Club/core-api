@@ -11,6 +11,7 @@ import club.ttg.dnd5.domain.common.model.mechanics.ProficiencyGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.ResourceCounter;
 import club.ttg.dnd5.domain.common.model.mechanics.SenseGrant;
 import club.ttg.dnd5.domain.common.model.mechanics.SheetModifiers;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.species.model.Species;
 import club.ttg.dnd5.domain.species.model.SpeciesFeature;
 import club.ttg.dnd5.domain.species.model.mechanics.SpeciesMechanics;
@@ -52,6 +53,9 @@ class SpeciesMechanicsMappingTest {
 
     @Mock
     private CreaturePropertiesMapper creaturePropertiesMapper;
+
+    @Mock
+    private EntityBaseUrlMapping entityBaseUrlMapping;
 
     @InjectMocks
     private SpeciesMapperImpl speciesMapper;

@@ -31,7 +31,8 @@ class VttgItemLookupServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ItemRepository itemRepository = mock(ItemRepository.class);
     private final MagicItemRepository magicItemRepository = mock(MagicItemRepository.class);
-    private final VttgItemMapper itemMapper = new VttgItemMapper(new VttgMarkupConverter(objectMapper));
+    private final VttgItemMapper itemMapper = new VttgItemMapper(new VttgMarkupConverter(objectMapper),
+            new VttgEquipmentMapper(new VttgMarkupConverter(objectMapper), mock(ItemRepository.class)));
     private final VttgItemLookupService service = new VttgItemLookupService(
             itemRepository,
             magicItemRepository,

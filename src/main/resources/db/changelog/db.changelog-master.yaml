@@ -453,3 +453,7 @@ databaseChangeLog:
       file: db/changelog/2026/12/09-01-vttg-compendium-download.yaml
   - include:
       file: db/changelog/2026/12/09-02-class-subclass-link.yaml
+  - include:
+      file: db/changelog/2026/12/15-01-entity-base-url.yaml
+  - include:
+      file: db/changelog/2026/12/16-01-article-publish-to-site.yaml

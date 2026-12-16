@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.species.rest.mapper;
 
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.species.model.Species;
 import club.ttg.dnd5.domain.species.rest.dto.SpeciesDetailResponse;
 import club.ttg.dnd5.domain.species.rest.dto.SpeciesRequest;
@@ -19,7 +20,7 @@ import java.util.stream.Collectors;
 
 import org.mapstruct.ReportingPolicy;
 
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {SpeciesFeatureMapper.class, CreaturePropertiesMapper.class, BaseMapping.class})
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {SpeciesFeatureMapper.class, CreaturePropertiesMapper.class, BaseMapping.class, EntityBaseUrlMapping.class})
 public interface SpeciesMapper {
     DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 

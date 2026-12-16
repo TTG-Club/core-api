@@ -1,0 +1,27 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-16-01-article-publish-to-site
+      author: Peterko
+      changes:
+        # Переключатель «показывать на сайте»: false — запись уходит только в отмеченные соцсети
+        # (Telegram, Discord, VK), в ленту сайта не попадает. По умолчанию true — существующие записи
+        # остаются на сайте, как прежде.
+        - addColumn:
+            tableName: article
+            columns:
+              - column:
+                  name: publish_to_site
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+        - update:
+            tableName: article
+            columns:
+              - column:
+                  name: publish_to_site
+                  valueBoolean: true
+            where: publish_to_site IS NULL
+        - addNotNullConstraint:
+            tableName: article
+            columnName: publish_to_site
+            columnDataType: BOOLEAN
+            defaultNullValue: true

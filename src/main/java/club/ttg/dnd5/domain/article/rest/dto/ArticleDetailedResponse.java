@@ -60,6 +60,9 @@ public class ArticleDetailedResponse {
     @Schema(description = "Доступна по прямой ссылке даже если не опубликована")
     private boolean accessibleByLink;
 
+    @Schema(description = "Показывается на сайте. false — запись опубликована только в соцсетях")
+    private boolean publishToSite;
+
     @NotNull
     @Schema(description = "Заголовок")
     private String title;

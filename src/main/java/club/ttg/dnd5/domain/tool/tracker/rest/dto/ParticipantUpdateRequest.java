@@ -45,6 +45,14 @@ public class ParticipantUpdateRequest {
     private Integer initiativeRoll;
 
     @Nullable
+    @Min(-20)
+    @Max(50)
+    @Schema(description = "Итог инициативы, заданный напрямую, — для призванных существ, что ходят на "
+            + "инициативе призывателя, и других случаев вне диапазона бросок + бонус. Бросок "
+            + "пересчитывается как итог − бонус; имеет приоритет над initiativeRoll")
+    private Integer initiativeTotal;
+
+    @Nullable
     @Schema(description = "Пометить участника мёртвым/живым: true — повержен (остаётся в списке, "
             + "но пропускается в порядке хода), false — вернуть в бой")
     private Boolean dead;

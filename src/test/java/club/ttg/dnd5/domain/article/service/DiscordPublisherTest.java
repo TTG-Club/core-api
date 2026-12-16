@@ -212,6 +212,25 @@ class DiscordPublisherTest {
         server.verify();
     }
 
+    /** Записи нет на сайте (только соцсети) — ссылку на сайт в компактный пост не добавляем. */
+    @Test
+    void compactPostWithoutSiteSkipsSiteLink() {
+        Article article = article();
+        article.setPreviewImageUrl(null);
+        article.setDiscordMention(DiscordMention.NONE);
+        article.setDiscordCompact(true);
+        article.setDiscordCompactText("Полсотни новых существ.");
+        article.setPublishToSite(false);
+
+        server.expect(requestTo(SEND_URL))
+                .andExpect(method(POST))
+                .andExpect(jsonPath("$.content").value("**Бестиарий пополнился**\n\nПолсотни новых существ."))
+                .andRespond(withSuccess(OK_RESPONSE, MediaType.APPLICATION_JSON));
+
+        assertEquals(DiscordPublisher.PublishResult.Status.POSTED, publisher.publish(article).status());
+        server.verify();
+    }
+
     /**
      * Длинный компактный текст режется на сообщения, а ссылка на сайт — одна, в последнем. Место под неё
      * оставлено в лимите: абзац ровно под лимит «пинг + текст» со ссылкой уже не влез бы.

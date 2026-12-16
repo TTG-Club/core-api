@@ -1,6 +1,7 @@
 package club.ttg.dnd5.domain.common.url;
 
 import club.ttg.dnd5.domain.common.model.SectionType;
+import jakarta.persistence.Table;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -36,5 +37,30 @@ public final class CatalogTables {
     /** Раздел таблицы каталога; пусто, если таблица не из каталога. */
     public static Optional<String> section(String table) {
         return Optional.ofNullable(SECTIONS.get(table));
+    }
+
+    /** Таблица каталога раздела ({@link SectionType#getValue()}); пусто, если раздел не из каталога. */
+    public static Optional<String> table(String section) {
+        return SECTIONS.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(section))
+                .map(Map.Entry::getKey)
+                .findFirst();
+    }
+
+    /**
+     * Таблица сущности: своя или унаследованная от предка ({@code @Table} висит на
+     * конкретном классе записи, а не на общем {@code NamedEntity}).
+     *
+     * @param type класс сущности
+     * @return имя таблицы; пусто, если у класса и предков нет {@code @Table}
+     */
+    public static Optional<String> tableOf(Class<?> type) {
+        for (Class<?> current = type; current != null && current != Object.class; current = current.getSuperclass()) {
+            Table table = current.getAnnotation(Table.class);
+            if (table != null) {
+                return Optional.of(table.name());
+            }
+        }
+        return Optional.empty();
     }
 }

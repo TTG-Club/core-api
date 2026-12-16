@@ -6,6 +6,7 @@ import club.ttg.dnd5.domain.beastiary.model.CreatureAbility;
 import club.ttg.dnd5.domain.beastiary.model.CreatureInitiative;
 import club.ttg.dnd5.domain.beastiary.repository.CreatureRepository;
 import club.ttg.dnd5.domain.tool.tracker.model.InitiativeParticipant;
+import club.ttg.dnd5.domain.tool.tracker.model.ParticipantCondition;
 import club.ttg.dnd5.domain.tool.tracker.model.InitiativeTracker;
 import club.ttg.dnd5.domain.tool.tracker.model.ParticipantType;
 import club.ttg.dnd5.domain.tool.tracker.model.TrackerStatus;
@@ -402,6 +403,56 @@ class InitiativeTrackerServiceTest {
         service.updateParticipant(tracker.getId(), participant.getId(), request, tracker.getAccessKey().toString());
 
         assertTrue(participant.isDead());
+    }
+
+    @Test
+    void updateParticipantKeepsArmorClassModifierOfCondition() {
+        // «Изменение КД» на 3 до снятия: сервер хранит число эффекта, не толкуя его.
+        InitiativeTracker tracker = anonymousTracker();
+        InitiativeParticipant participant = creatureParticipant("Гоблин 1", 1);
+        when(trackerRepository.findById(tracker.getId())).thenReturn(Optional.of(tracker));
+        when(participantRepository.findByIdAndTrackerId(participant.getId(), tracker.getId()))
+                .thenReturn(Optional.of(participant));
+        when(participantRepository.findAllByTrackerId(tracker.getId())).thenReturn(List.of(participant));
+
+        ParticipantUpdateRequest request = new ParticipantUpdateRequest();
+        request.setConditions(List.of(
+                new ParticipantCondition("ac-modifier", null, "turn-start", 3),
+                new ParticipantCondition("shielded", 2, "turn-start")));
+        service.updateParticipant(tracker.getId(), participant.getId(), request, tracker.getAccessKey().toString());
+
+        assertEquals(3, participant.getConditions().getFirst().getValue());
+        assertNull(participant.getConditions().getLast().getValue());
+    }
+
+    @Test
+    void updateParticipantSetsTotalOutsideRollRange() {
+        // Зомби (бонус −2), призванный паладином, ходит на инициативе призывателя — 20,
+        // что бросок 1–20 + бонус дать не может.
+        InitiativeTracker tracker = anonymousTracker();
+        InitiativeParticipant participant = creatureParticipant("Зомби", 1);
+        participant.setInitiativeBonus(-2);
+        when(trackerRepository.findById(tracker.getId())).thenReturn(Optional.of(tracker));
+        when(participantRepository.findByIdAndTrackerId(participant.getId(), tracker.getId()))
+                .thenReturn(Optional.of(participant));
+        when(participantRepository.findAllByTrackerId(tracker.getId())).thenReturn(List.of(participant));
+        String key = tracker.getAccessKey().toString();
+
+        ParticipantUpdateRequest request = new ParticipantUpdateRequest();
+        request.setInitiativeTotal(20);
+        request.setInitiativeRoll(5);
+        service.updateParticipant(tracker.getId(), participant.getId(), request, key);
+
+        assertEquals(20, participant.getInitiativeTotal());
+        assertEquals(22, participant.getInitiativeRoll());
+        assertNotNull(participant.getTieRoll());
+
+        // Последующая правка бонуса сдвигает итог как обычно
+        ParticipantUpdateRequest bonus = new ParticipantUpdateRequest();
+        bonus.setInitiativeBonus(0);
+        service.updateParticipant(tracker.getId(), participant.getId(), bonus, key);
+
+        assertEquals(22, participant.getInitiativeTotal());
     }
 
     @Test

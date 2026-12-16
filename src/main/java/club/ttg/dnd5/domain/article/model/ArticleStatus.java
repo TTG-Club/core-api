@@ -9,6 +9,7 @@ public enum ArticleStatus {
     DRAFT("Черновик"),
     SCHEDULED("Запланирована"),
     ACTIVE("Активна"),
+    SOCIAL_ONLY("Только в соцсетях"),
     INACTIVE("Неактивна");
 
     private final String name;

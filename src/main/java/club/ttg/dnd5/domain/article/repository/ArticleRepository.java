@@ -41,6 +41,24 @@ public interface ArticleRepository extends JpaRepository<Article, UUID> {
     Optional<Article> findAccessibleByUrl(@Param("url") String url, @Param("now") Instant now);
 
     /**
+     * То же, что {@link #findAccessibleByUrl}, но для страницы на сайте: запись «только в соцсетях»
+     * (publishToSite=false) в общем доступе не считается — открывается лишь по accessibleByLink.
+     * {@link #findAccessibleByUrl} остаётся для страниц соцсетей (Instant View Telegram, обложка поста),
+     * которым такая запись нужна.
+     */
+    @Query("""
+            SELECT a FROM Article a
+            WHERE a.url = :url
+              AND a.deleted = false
+              AND a.draft = false
+              AND (
+                (a.active = true AND a.publishToSite = true AND a.publishDateTime < :now)
+                OR a.accessibleByLink = true
+              )
+            """)
+    Optional<Article> findAccessibleOnSiteByUrl(@Param("url") String url, @Param("now") Instant now);
+
+    /**
      * Опубликованные и активные записи (публичная лента). Опциональный фильтр по типу —
      * инлайном `(:type is null or ...)`, как в остальных репозиториях проекта.
      * Параметр pattern — готовый LIKE-шаблон в нижнем регистре ("%текст%" или "%" без фильтра);
@@ -59,6 +77,7 @@ public interface ArticleRepository extends JpaRepository<Article, UUID> {
             WHERE a.deleted = false
               AND a.draft = false
               AND a.active = true
+              AND a.publishToSite = true
               AND a.publishDateTime < :now
               AND (:type IS NULL OR a.type = :type)
               AND LOWER(a.title) LIKE :pattern
@@ -92,6 +111,7 @@ public interface ArticleRepository extends JpaRepository<Article, UUID> {
             WHERE a.deleted = false
               AND a.draft = false
               AND a.active = true
+              AND a.publishToSite = true
               AND a.publishDateTime < :now
               AND (:type IS NULL OR a.type = :type)
             ORDER BY tag
@@ -99,7 +119,7 @@ public interface ArticleRepository extends JpaRepository<Article, UUID> {
     List<String> findPublishedTags(@Param("now") Instant now, @Param("type") ArticleType type);
 
     /**
-     * Не-живые записи (черновики + запланированные + неактивные) для модерации.
+     * Записи, которых нет в ленте сайта (черновики + запланированные + неактивные + только в соцсетях), для модерации.
      */
     @Query("""
             SELECT a FROM Article a
@@ -107,6 +127,7 @@ public interface ArticleRepository extends JpaRepository<Article, UUID> {
               AND (
                 a.draft = true
                 OR a.active = false
+                OR a.publishToSite = false
                 OR a.publishDateTime IS NULL
                 OR a.publishDateTime >= :now
               )

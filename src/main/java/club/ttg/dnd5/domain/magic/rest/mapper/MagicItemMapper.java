@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.magic.rest.mapper;
 
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.item.model.Item;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.magic.model.MagicItem;
@@ -22,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {BaseMapping.class})
+@Mapper(unmappedTargetPolicy = ReportingPolicy.IGNORE, componentModel = "spring", uses = {BaseMapping.class, EntityBaseUrlMapping.class})
 public interface MagicItemMapper
 {
     @BaseMapping.BaseShortResponseNameMapping

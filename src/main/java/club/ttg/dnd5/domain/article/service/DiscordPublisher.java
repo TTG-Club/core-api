@@ -235,7 +235,8 @@ public class DiscordPublisher {
                 .collect(Collectors.joining("\n\n"));
         // Ссылка на сайт у компактного поста дописывается к последнему сообщению. Какой кусок окажется
         // последним, заранее не известно, поэтому место под неё оставляем в лимите каждого.
-        String readMore = article.isDiscordCompact() ? readMoreLine(article) : "";
+        // Записи нет на сайте — ссылка «подробнее на сайте» вела бы в пустоту.
+        String readMore = article.isDiscordCompact() && isOnSite(article) ? readMoreLine(article) : "";
         int firstBodyLimit = Math.max(0, MESSAGE_LIMIT - headLength(head) - headLength(readMore));
         // «Шапка» хвостовых сообщений — один пинг, и под него тоже нужно оставить место в лимите.
         int restBodyLimit = Math.max(0, MESSAGE_LIMIT - headLength(mentionLine) - headLength(readMore));
@@ -269,6 +270,10 @@ public class DiscordPublisher {
      * Строка, которой заканчивается компактный пост: подпись и адрес новости на сайте. Адрес — в {@code <>}:
      * Discord не разворачивает под постом карточку-превью страницы (обложка у поста и так прикреплена).
      */
+    private static boolean isOnSite(Article article) {
+        return article.isPublishToSite() || article.isAccessibleByLink();
+    }
+
     private String readMoreLine(Article article) {
         return READ_MORE_LABEL + ": <" + formatter.articleUrl(article.getUrl()) + ">";
     }

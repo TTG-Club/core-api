@@ -1,8 +1,10 @@
 package club.ttg.dnd5.domain.background.rest.mapper;
 
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.background.model.Background;
 import club.ttg.dnd5.domain.background.rest.dto.BackgroundRequest;
 import club.ttg.dnd5.domain.common.model.EquipmentItem;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.feat.model.Feat;
 import club.ttg.dnd5.domain.common.model.EquipmentOption;
 import club.ttg.dnd5.domain.common.rest.dto.NameRequest;
@@ -19,7 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class BackgroundMapperTest {
     private final BackgroundMapper mapper =
-            new BackgroundMapperImpl(new EquipmentMappingImpl(), new BaseMappingImpl());
+            new BackgroundMapperImpl(new EquipmentMappingImpl(), new BaseMappingImpl(),
+                    new EntityBaseUrlMapping(new EntityVersionService(null)));
 
     @Test
     void detailResponseDerivesEquipmentLabels() {

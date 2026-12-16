@@ -1,5 +1,6 @@
 package club.ttg.dnd5.domain.vttg.service;
 
+import club.ttg.dnd5.domain.item.repository.ItemRepository;
 import club.ttg.dnd5.domain.item.model.Item;
 import club.ttg.dnd5.domain.source.model.Source;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import static org.mockito.Mockito.mock;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -59,7 +61,8 @@ class VttgUrlAliasesTest {
     /** id предмета с суффиксом источника считается от первоначального адреса, а не от нового. */
     @Test
     void itemIdStaysTheSame() {
-        VttgItemMapper mapper = new VttgItemMapper(new VttgMarkupConverter(objectMapper));
+        VttgItemMapper mapper = new VttgItemMapper(new VttgMarkupConverter(objectMapper),
+            new VttgEquipmentMapper(new VttgMarkupConverter(objectMapper), mock(ItemRepository.class)));
         Item item = item("dagger-phb");
         Object before = mapper.toVttg(item).get("id");
 

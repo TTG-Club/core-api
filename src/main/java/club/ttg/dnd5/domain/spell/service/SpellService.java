@@ -3,6 +3,7 @@ package club.ttg.dnd5.domain.spell.service;
 import club.ttg.dnd5.domain.character_class.model.CharacterClass;
 import club.ttg.dnd5.domain.character_class.service.ClassService;
 import club.ttg.dnd5.domain.common.rest.dto.SourceRequest;
+import club.ttg.dnd5.domain.common.version.EntityVersionService;
 import club.ttg.dnd5.domain.feat.model.Feat;
 import club.ttg.dnd5.domain.feat.service.FeatService;
 import club.ttg.dnd5.domain.source.model.Source;
@@ -55,6 +56,7 @@ public class SpellService
     private final SourceSavedFilterService sourceSavedFilterService;
     private final SpellShortAssembler spellShortAssembler;
     private final EntityRevisionService revisionService;
+    private final EntityVersionService entityVersionService;
 
     public boolean existOrThrow(String url)
     {
@@ -239,6 +241,7 @@ public class SpellService
             spell.setUpcastable(spell.getLevel() > 0 && StringUtils.hasText(spell.getUpper()));
             SpellDamageTypes.addFromFormulas(spell.getEffect());
             Spell renamed = spellRepository.save(spell);
+            entityVersionService.moveVersions(renamed, oldUrl);
             // Переименование (смена url): фиксируем удаление старой записи и новую версию под новым url.
             revisionService.record(REVISION_ENTITY_TYPE, oldUrl, RevisionOperation.DELETE,
                     spellMapper.toRequest(renamed));

@@ -17,6 +17,7 @@ import club.ttg.dnd5.domain.item.model.weapon.DamagePart;
 import club.ttg.dnd5.domain.item.model.weapon.Property;
 import club.ttg.dnd5.domain.item.model.weapon.Weapon;
 import club.ttg.dnd5.domain.item.rest.dto.Range;
+import club.ttg.dnd5.domain.vttg.rest.dto.VttgEquipmentItem;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -73,6 +74,7 @@ public class VttgItemMapper {
     static final String POTION_CATEGORY = "potion";
 
     private final VttgMarkupConverter markupConverter;
+    private final VttgEquipmentMapper equipmentMapper;
 
     /**
      * Payload для дельты {@code /changes}: запись предмета либо пустой список, если предмет в
@@ -132,6 +134,13 @@ public class VttgItemMapper {
         Map<String, Object> container = container(item.getContainer());
         if (container != null) {
             data.put("container", container);
+        }
+        // Состав набора («Набор путешественника») — теми же позициями, что и стартовое
+        // снаряжение: потребитель уже умеет раскладывать их по инвентарю. Пустой состав
+        // не пишется: ключ означает «предмет — набор».
+        List<VttgEquipmentItem> contents = equipmentMapper.exportItems(item.getContents());
+        if (!contents.isEmpty()) {
+            data.put("contents", contents);
         }
         if (!CollectionUtils.isEmpty(item.getActiveEffects())) {
             // Без преобразования: мастерская заполняет эффект сразу в вокабуляре VTTG —

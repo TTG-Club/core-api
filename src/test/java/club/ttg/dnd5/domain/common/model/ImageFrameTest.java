@@ -7,6 +7,7 @@ import club.ttg.dnd5.domain.character_class.model.CharacterClass;
 import club.ttg.dnd5.domain.character_class.model.CharacterClassListItem;
 import club.ttg.dnd5.domain.character_class.rest.mapper.ClassMapperImpl;
 import club.ttg.dnd5.domain.common.rest.mapper.EquipmentMapping;
+import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.source.rest.dto.SourceRequest;
 import club.ttg.dnd5.domain.source.rest.mapper.SourceMapperImpl;
@@ -36,6 +37,9 @@ class ImageFrameTest {
 
     @Mock
     private EquipmentMapping equipmentMapping;
+
+    @Mock
+    private EntityBaseUrlMapping entityBaseUrlMapping;
 
     @InjectMocks
     private SourceMapperImpl sourceMapper;
