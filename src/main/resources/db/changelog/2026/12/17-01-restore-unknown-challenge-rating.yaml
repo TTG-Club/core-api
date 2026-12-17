@@ -1,0 +1,44 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-17-01-restore-unknown-challenge-rating
+      author: Magistrus
+      comment: >
+        После восстановления базы у призванных существ и спутников уровень опасности «—»
+        (опыт -1) превратился в опыт 0: на сайте они показаны с УО 0, а фильтр по УО,
+        где «0» — это опыт 10, их не находит и не исключает. Возвращаем им «—».
+        Список перечислен поимённо, чтобы не задеть существ, у которых опыт 0 настоящий;
+        записи, уже исправленные вручную, условие experience = 0 пропускает.
+      changes:
+        - sql:
+            sql: >-
+              update bestiary
+              set experience = -1
+              where experience = 0
+                and url in (
+                  'animated-object-phb',
+                  'beast-of-the-land-phb',
+                  'beast-of-the-sea-phb',
+                  'beast-of-the-sky-phb',
+                  'behemoth-uavo',
+                  'elemental-spirit-phb',
+                  'fey-spirit-phb',
+                  'fleshling-construct-ghpg',
+                  'homunculus-servant-uaa',
+                  'insectoid-uavo',
+                  'leviathan-uavo',
+                  'otherworldly-steed-phb',
+                  'plant-spirit-au',
+                  'plant-spirit-ghpg',
+                  'primal-guardian-ghpg',
+                  'primal-striker-ghpg',
+                  'psionic-spirit-uapu',
+                  'reanimated-companion-rhw',
+                  'reanimated-companion-uahs',
+                  'steel-defender-efa',
+                  'steel-defender-uaa',
+                  'vestige-companion-au',
+                  'vestige-companion-uams'
+                )
+      rollback:
+        - sql:
+            sql: select 1
