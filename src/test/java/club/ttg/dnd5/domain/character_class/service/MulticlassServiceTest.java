@@ -46,7 +46,8 @@ class MulticlassServiceTest {
     private final MulticlassService service = new MulticlassService(
             classRepository,
             multiclassMapper,
-            classFeatureMapper
+            classFeatureMapper,
+            mock(ClassFeatureOptionSourceResolver.class)
     );
 
     @Test

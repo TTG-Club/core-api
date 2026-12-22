@@ -54,6 +54,16 @@ public class ClassFeatureOption {
     private boolean repeatable;
 
     /**
+     * Адрес источника варианта; {@code null} — источник тот же, что у класса.
+     *
+     * <p>Книга дополняет чужой класс своими вариантами: «Мир Варкрафта» добавляет
+     * колдуну из PHB новые воззвания. Хранится адрес, а не акроним: акроним источника
+     * меняют, и в JSONB за ним никто бы не проследил.</p>
+     */
+    @Schema(description = "Адрес источника варианта; пусто — тот же, что у класса", example = "phb")
+    private String sourceUrl;
+
+    /**
      * Механика влияния варианта на лист персонажа — той же моделью, что у самого умения.
      *
      * <p>Воззвание колдуна выдаёт заклинание, манёвр — владение приёмом, инфузия
@@ -79,6 +89,7 @@ public class ClassFeatureOption {
         this.requiredClassLevel = request.getRequiredClassLevel();
         this.hideInSubclasses = request.isHideInSubclasses();
         this.repeatable = request.isRepeatable();
+        this.sourceUrl = StringUtils.hasText(request.getSourceUrl()) ? request.getSourceUrl() : null;
         this.mechanics = request.getMechanics();
         this.activeEffects = request.getActiveEffects();
     }
@@ -93,6 +104,7 @@ public class ClassFeatureOption {
         this.requiredClassLevel = option.getRequiredClassLevel();
         this.hideInSubclasses = option.isHideInSubclasses();
         this.repeatable = option.isRepeatable();
+        this.sourceUrl = option.getSourceUrl();
         this.mechanics = option.getMechanics();
         this.activeEffects = option.getActiveEffects();
     }

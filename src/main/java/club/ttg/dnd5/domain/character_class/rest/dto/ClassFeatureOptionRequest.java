@@ -52,6 +52,9 @@ public class ClassFeatureOptionRequest {
     @Schema(description = "Вариант можно выбрать повторно на следующей ступени выбора")
     private boolean repeatable;
 
+    @Schema(description = "Адрес источника варианта; пусто — тот же, что у класса", example = "phb")
+    private String sourceUrl;
+
     @Schema(description = "Механика влияния варианта на лист персонажа")
     private ClassMechanics mechanics;
 

@@ -345,11 +345,13 @@ public interface ClassMapper
                 .orElse(List.of())
                 .stream()
                 .filter(classFeature -> !classFeature.isHideInSubclasses())
-                .map(feature -> new ClassFeatureDto(feature, false, isSubclass))
+                .map(feature -> new ClassFeatureDto(feature, false, isSubclass)
+                        .withOwnerSource(characterClass.getParent().getSource()))
                 .collect(Collectors.toList());
 
         List<ClassFeatureDto> classFeatureDtos = characterClass.getFeatures().stream()
-                .map(feature -> new ClassFeatureDto(feature, isSubclass))
+                .map(feature -> new ClassFeatureDto(feature, isSubclass)
+                        .withOwnerSource(characterClass.getSource()))
                 .collect(Collectors.toList());
 
         return Stream.of(parentFeaturesDtos, classFeatureDtos)
