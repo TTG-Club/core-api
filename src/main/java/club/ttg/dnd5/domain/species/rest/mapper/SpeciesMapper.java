@@ -16,6 +16,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Collection;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.mapstruct.ReportingPolicy;
@@ -98,12 +99,20 @@ public interface SpeciesMapper {
     @Named("collectSizes")
     default String toSizeString(Collection<SpeciesSizeDto> sizes) {
         var sizeString = sizes.stream()
-                .map(s -> String.format("%s (около %d-%d футов в высоту)", s.getType().getName(), s.getFrom(), s.getTo()))
+                .map(s -> String.format("%s (около %s футов в высоту)", s.getType().getName(), toHeightRange(s)))
                 .collect(Collectors.joining(" или "));
         if (sizes.size() > 1) {
             sizeString += ", выбирается при выборе этого вида";
         }
         return sizeString;
+    }
+
+    /** «7» при совпадении границ, иначе «4-7». */
+    private static String toHeightRange(SpeciesSizeDto size) {
+        if (Objects.equals(size.getFrom(), size.getTo())) {
+            return String.valueOf(size.getFrom());
+        }
+        return size.getFrom() + "-" + size.getTo();
     }
 
     @Named("toSpeed")
