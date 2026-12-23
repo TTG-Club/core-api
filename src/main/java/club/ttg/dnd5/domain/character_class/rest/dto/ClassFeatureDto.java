@@ -157,10 +157,13 @@ public class ClassFeatureDto {
      * @return это же умение
      */
     public ClassFeatureDto withOwnerSource(Source ownerSource) {
-        if (ownerSource != null) {
-            this.options.stream()
-                    .filter(option -> option.getSourceUrl() == null)
-                    .forEach(option -> option.setSource(SourceResponseFactory.of(ownerSource)));
+        for (ClassFeatureOptionDto option : this.options) {
+            boolean ownerOption = option.getSourceUrl() == null
+                    || ownerSource != null && option.getSourceUrl().equals(ownerSource.getUrl());
+            option.setOtherSource(!ownerOption);
+            if (ownerOption && ownerSource != null) {
+                option.setSource(SourceResponseFactory.of(ownerSource));
+            }
         }
         return this;
     }

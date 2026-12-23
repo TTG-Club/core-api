@@ -308,7 +308,7 @@ public class MulticlassService {
         var multiclassResponse = multiclassMapper.toMulticlassResponse(multiclass);
         multiclassResponse.setCharacterLevel(characterLevel);
         multiclassResponse.setSpellcastingLevel(spellcastLevel);
-        optionSourceResolver.resolve(features);
+        optionSourceResolver.resolveForUser(features);
         multiclassResponse.setFeatures(features);
         multiclassResponse.setMulticlass(multiclassInfo);
         multiclassResponse.setRequirements(String.join(", ", requirements));

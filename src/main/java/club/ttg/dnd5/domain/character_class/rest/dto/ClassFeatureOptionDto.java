@@ -62,6 +62,17 @@ public class ClassFeatureOptionDto {
     @Schema(description = "Источник варианта: собственный либо источник класса")
     private SourceResponse source;
 
+    @Schema(description = "Вариант добавлен другой книгой: его источник не совпадает с источником класса")
+    private boolean otherSource;
+
+    /**
+     * Вариант из книги, выключенной у пользователя в профиле. Он помечается, а не
+     * убирается: лист персонажа пересобирает по записи класса уже взятые варианты, и
+     * без записи взятое воззвание пропало бы при повышении уровня.
+     */
+    @Schema(description = "Источник варианта выключен в профиле пользователя: вариант не показывается")
+    private boolean sourceDisabled;
+
     @Schema(description = "Механика влияния варианта на лист персонажа")
     private ClassMechanics mechanics;
 

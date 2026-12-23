@@ -329,7 +329,7 @@ public class ClassService {
         fillResponseFieldsFromParentClass(charClass, response);
         resolveFeatureGrantedSpells(response);
         resolveFeatureSpellLists(response);
-        optionSourceResolver.resolve(response.getFeatures());
+        optionSourceResolver.resolveForUser(response.getFeatures());
         fillCounterTableColumns(response, parentMechanics(charClass));
         equipmentNameResolver.resolveNames(response.getStartingEquipment());
         response.setGallery(galleryRepository.findAllByUrlAndType(url, SectionType.CLASS)

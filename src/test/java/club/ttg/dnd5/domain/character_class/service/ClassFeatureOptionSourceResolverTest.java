@@ -10,6 +10,7 @@ import club.ttg.dnd5.domain.character_class.rest.mapper.ClassMapper;
 import club.ttg.dnd5.domain.source.model.Source;
 import club.ttg.dnd5.domain.source.model.SourceOfficiality;
 import club.ttg.dnd5.domain.source.repository.SourceRepository;
+import club.ttg.dnd5.domain.source.service.SourceSavedFilterService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,7 +26,9 @@ import static org.mockito.Mockito.when;
 
 class ClassFeatureOptionSourceResolverTest {
     private final SourceRepository sourceRepository = mock(SourceRepository.class);
-    private final ClassFeatureOptionSourceResolver resolver = new ClassFeatureOptionSourceResolver(sourceRepository);
+    private final SourceSavedFilterService sourceSavedFilterService = mock(SourceSavedFilterService.class);
+    private final ClassFeatureOptionSourceResolver resolver =
+            new ClassFeatureOptionSourceResolver(sourceRepository, sourceSavedFilterService);
     private final ClassMapper classMapper = mock(ClassMapper.class, Mockito.CALLS_REAL_METHODS);
 
     @Test
@@ -70,6 +74,37 @@ class ClassFeatureOptionSourceResolverTest {
 
         request.setSourceUrl(" ");
         assertNull(new ClassFeatureOption(request).getSourceUrl());
+    }
+
+    /** Выключенная в профиле книга помечает только свои варианты, но не варианты книги класса. */
+    @Test
+    void optionOfDisabledSourceIsMarkedForUser() {
+        when(sourceRepository.findAllByUrlIn(Set.of("wow", "xge")))
+                .thenReturn(List.of(source("wow", "WOW"), source("xge", "XGE")));
+        when(sourceSavedFilterService.getSavedSources()).thenReturn(Set.of("XGE"));
+        List<ClassFeatureDto> features = classMapper.toFeaturesDto(
+                characterClass("PHB", option(null), option("phb"), option("wow"), option("xge")));
+
+        resolver.resolveForUser(features);
+
+        List<ClassFeatureOptionDto> options = features.getFirst().getOptions();
+        assertEquals(List.of("PHB", "PHB", "WOW", "XGE"), labels(features));
+        assertEquals(List.of(false, false, true, true),
+                options.stream().map(ClassFeatureOptionDto::isOtherSource).toList());
+        assertEquals(List.of(false, false, true, false),
+                options.stream().map(ClassFeatureOptionDto::isSourceDisabled).toList());
+    }
+
+    /** Предпросмотр редактора показывает всё: автор правит и книгу, выключенную у себя. */
+    @Test
+    void previewDoesNotMarkDisabledSources() {
+        when(sourceRepository.findAllByUrlIn(Set.of("wow"))).thenReturn(List.of(source("wow", "WOW")));
+        List<ClassFeatureDto> features = classMapper.toFeaturesDto(characterClass("PHB", option("wow")));
+
+        resolver.resolve(features);
+
+        assertFalse(features.getFirst().getOptions().getFirst().isSourceDisabled());
+        verifyNoInteractions(sourceSavedFilterService);
     }
 
     private static List<String> labels(List<ClassFeatureDto> features) {
