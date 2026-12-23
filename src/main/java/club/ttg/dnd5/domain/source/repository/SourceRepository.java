@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface SourceRepository extends JpaRepository<Source, String> {
@@ -24,6 +25,8 @@ public interface SourceRepository extends JpaRepository<Source, String> {
     Collection<Source> findBySearchLine(String searchLine, String invertedSearchLine, Sort defaultSort);
 
     Optional<Source> findByUrl(String url);
+
+    List<Source> findAllByUrlIn(Collection<String> urls);
 
     @Query("select s.acronym from Source s where s.url = :url")
     Optional<String> findAcronymByUrl(String url);

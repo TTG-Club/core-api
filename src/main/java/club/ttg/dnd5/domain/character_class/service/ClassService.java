@@ -83,6 +83,7 @@ public class ClassService {
     private final ClassListItemRepository classListItemRepository;
     private final EntityUrlHistoryRegistry urlHistory;
     private final EntityVersionService entityVersionService;
+    private final ClassFeatureOptionSourceResolver optionSourceResolver;
 
     public List<ClassShortResponse> search(ClassQueryRequest request) {
         var predicate = ClassPredicateBuilder.build(request);
@@ -145,6 +146,7 @@ public class ClassService {
         ClassDetailedResponse response = classMapper.toDetailedResponse(saved);
         response.setAvailableFor(availableFor(saved.getParentUrl() == null ? null : findByUrl(saved.getParentUrl()),
                 saved.getAdditionalParents()));
+        optionSourceResolver.resolve(response.getFeatures());
         fillCounterTableColumns(response, parentMechanics(saved));
         equipmentNameResolver.resolveNames(response.getStartingEquipment());
         return response;
@@ -327,6 +329,7 @@ public class ClassService {
         fillResponseFieldsFromParentClass(charClass, response);
         resolveFeatureGrantedSpells(response);
         resolveFeatureSpellLists(response);
+        optionSourceResolver.resolveForUser(response.getFeatures());
         fillCounterTableColumns(response, parentMechanics(charClass));
         equipmentNameResolver.resolveNames(response.getStartingEquipment());
         response.setGallery(galleryRepository.findAllByUrlAndType(url, SectionType.CLASS)
@@ -699,6 +702,7 @@ public class ClassService {
         // кругом и школой, а не одни ссылки
         resolveFeatureGrantedSpells(response);
         resolveFeatureSpellLists(response);
+        optionSourceResolver.resolve(response.getFeatures());
         fillCounterTableColumns(response, parentMechanics(entity));
         equipmentNameResolver.resolveNames(response.getStartingEquipment());
         response.setGallery(galleryRepository.findAllByUrlAndType(response.getUrl(), SectionType.CLASS)

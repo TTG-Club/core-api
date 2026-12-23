@@ -6,6 +6,8 @@ import club.ttg.dnd5.domain.character_class.model.mechanics.ClassMechanics;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.common.rest.dto.FeatSpellListGroupResponse;
 import club.ttg.dnd5.domain.common.rest.dto.GrantedSpellResponse;
+import club.ttg.dnd5.domain.source.model.Source;
+import club.ttg.dnd5.domain.source.rest.mapper.SourceResponseFactory;
 import club.ttg.dnd5.dto.base.serializer.MarkupDescriptionSerializer;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -143,5 +145,26 @@ public class ClassFeatureDto {
                     .map(ClassFeatureOptionDto::new)
                     .toList();
         }
+    }
+
+    /**
+     * Ставит вариантам без собственного источника источник класса, которому принадлежит умение.
+     *
+     * <p>Владельца знает только тот, кто собирает умения: на странице подкласса рядом стоят
+     * умения класса и подкласса, и источники у них разные.</p>
+     *
+     * @param ownerSource источник класса или подкласса; {@code null} — источника нет
+     * @return это же умение
+     */
+    public ClassFeatureDto withOwnerSource(Source ownerSource) {
+        for (ClassFeatureOptionDto option : this.options) {
+            boolean ownerOption = option.getSourceUrl() == null
+                    || ownerSource != null && option.getSourceUrl().equals(ownerSource.getUrl());
+            option.setOtherSource(!ownerOption);
+            if (ownerOption && ownerSource != null) {
+                option.setSource(SourceResponseFactory.of(ownerSource));
+            }
+        }
+        return this;
     }
 }

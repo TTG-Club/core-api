@@ -66,7 +66,8 @@ class ClassServiceTest {
             grantedSpellResolver,
             mock(ClassListItemRepository.class),
             urlHistory,
-            mock(EntityVersionService.class)
+            mock(EntityVersionService.class),
+            mock(ClassFeatureOptionSourceResolver.class)
     );
 
     @Test
