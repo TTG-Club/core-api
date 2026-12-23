@@ -57,6 +57,7 @@ public class MulticlassService {
     private final ClassRepository classRepository;
     private final MulticlassMapper multiclassMapper;
     private final ClassFeatureMapper classFeatureMapper;
+    private final ClassFeatureOptionSourceResolver optionSourceResolver;
 
     public CharacterClass findByUrl(String url) {
         if (!StringUtils.hasText(url)) {
@@ -207,7 +208,8 @@ public class MulticlassService {
                     }
                     // Устанавливаем уровень персонажа, на котором получено умение
                     filteredFeature.setLevel(characterLevel + (classFeature.getLevel() - previousClassLevel));
-                    var feature = classFeatureMapper.toDto(filteredFeature, false);
+                    var feature = classFeatureMapper.toDto(filteredFeature, false)
+                            .withOwnerSource(entryClass.getSource());
                     feature.setAdditional(entryClass.getName());
                     features.add(feature);
                 } else if (classFeature.getLevel() <= previousClassLevel && previousClassLevel > 0
@@ -215,7 +217,8 @@ public class MulticlassService {
                     // Повторный сегмент класса: обновляем масштабирование/опции для ранее добавленного умения
                     ClassFeature filteredFeature = filterMulticlassFeatureForRange(classFeature, previousClassLevel, newClassLevel, characterLevel);
                     filteredFeature.setLevel(characterLevel + 1);
-                    var feature = classFeatureMapper.toDto(filteredFeature, false);
+                    var feature = classFeatureMapper.toDto(filteredFeature, false)
+                            .withOwnerSource(entryClass.getSource());
                     feature.setAdditional(entryClass.getName());
                     features.add(feature);
                 }
@@ -251,7 +254,8 @@ public class MulticlassService {
                             extraAttack = true;
                         }
                         filteredFeature.setLevel(characterLevel + (subFeature.getLevel() - previousClassLevel));
-                        var feature = classFeatureMapper.toDto(filteredFeature, true);
+                        var feature = classFeatureMapper.toDto(filteredFeature, true)
+                                .withOwnerSource(sub.getSource());
                         feature.setAdditional(sub.getName());
                         features.add(feature);
                     } else if (subFeature.getLevel() <= previousClassLevel && previousClassLevel > 0
@@ -259,7 +263,8 @@ public class MulticlassService {
                         // Повторный сегмент класса: обновляем масштабирование/опции для ранее добавленного умения подкласса
                         ClassFeature filteredFeature = filterMulticlassFeatureForRange(subFeature, previousClassLevel, newClassLevel, characterLevel);
                         filteredFeature.setLevel(characterLevel + 1);
-                        var feature = classFeatureMapper.toDto(filteredFeature, true);
+                        var feature = classFeatureMapper.toDto(filteredFeature, true)
+                                .withOwnerSource(sub.getSource());
                         feature.setAdditional(sub.getName());
                         features.add(feature);
                     }
@@ -303,6 +308,7 @@ public class MulticlassService {
         var multiclassResponse = multiclassMapper.toMulticlassResponse(multiclass);
         multiclassResponse.setCharacterLevel(characterLevel);
         multiclassResponse.setSpellcastingLevel(spellcastLevel);
+        optionSourceResolver.resolve(features);
         multiclassResponse.setFeatures(features);
         multiclassResponse.setMulticlass(multiclassInfo);
         multiclassResponse.setRequirements(String.join(", ", requirements));

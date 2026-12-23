@@ -6,7 +6,9 @@ import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.common.rest.dto.FeatSpellListGroupResponse;
 import club.ttg.dnd5.domain.common.rest.dto.GrantedSpellResponse;
 import club.ttg.dnd5.domain.common.rest.dto.Name;
+import club.ttg.dnd5.dto.base.SourceResponse;
 import club.ttg.dnd5.dto.base.serializer.MarkupDescriptionSerializer;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
@@ -49,6 +51,17 @@ public class ClassFeatureOptionDto {
     @Schema(description = "Вариант можно выбрать повторно на следующей ступени выбора")
     private boolean repeatable;
 
+    /** Собственный источник варианта; {@code null} — вариант из источника класса. */
+    @JsonIgnore
+    private String sourceUrl;
+
+    /**
+     * Источник варианта для показа: собственный либо источник класса, которому
+     * принадлежит умение. Собственный подставляет {@code ClassFeatureOptionSourceResolver}.
+     */
+    @Schema(description = "Источник варианта: собственный либо источник класса")
+    private SourceResponse source;
+
     @Schema(description = "Механика влияния варианта на лист персонажа")
     private ClassMechanics mechanics;
 
@@ -82,6 +95,7 @@ public class ClassFeatureOptionDto {
         this.requiredClassLevel = option.getRequiredClassLevel();
         this.hideInSubclasses = option.isHideInSubclasses();
         this.repeatable = option.isRepeatable();
+        this.sourceUrl = option.getSourceUrl();
         this.mechanics = option.getMechanics();
         this.activeEffects = option.getActiveEffects();
     }
