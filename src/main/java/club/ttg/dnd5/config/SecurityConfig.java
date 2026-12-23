@@ -3,6 +3,7 @@ package club.ttg.dnd5.config;
 import club.ttg.dnd5.config.properties.SecurityProperties;
 import club.ttg.dnd5.security.InternalServiceTokenFilter;
 import club.ttg.dnd5.security.JwtAuthFilter;
+import club.ttg.dnd5.security.SheetsTicketAuthFilter;
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,6 +36,7 @@ import static org.springframework.security.config.http.SessionCreationPolicy.STA
 @EnableJpaAuditing(auditorAwareRef = "auditorAwareImpl")
 public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
+    private final SheetsTicketAuthFilter sheetsTicketAuthFilter;
     private final InternalServiceTokenFilter internalServiceTokenFilter;
     private final SecurityProperties securityProperties;
 
@@ -52,7 +54,8 @@ public class SecurityConfig {
             )
             .sessionManagement(manager -> manager.sessionCreationPolicy(STATELESS))
             .addFilterBefore(internalServiceTokenFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(sheetsTicketAuthFilter, JwtAuthFilter.class);
 
         http.httpBasic(AbstractHttpConfigurer::disable);
 
