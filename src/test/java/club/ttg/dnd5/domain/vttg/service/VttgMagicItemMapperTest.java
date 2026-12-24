@@ -700,6 +700,107 @@ class VttgMagicItemMapperTest {
         assertEquals("elven-chain-chain-shirt-dmg", shirt.getId());
     }
 
+    /** База не названа в самом предмете («Адамантитовое оружие») — она дописывается в скобках в обоих языках. */
+    @Test
+    void appendsBaseToEnglishNameOfVariant() {
+        Item longsword = longsword();
+        longsword.setEnglish("Longsword");
+        Item shortsword = shortsword();
+        shortsword.setEnglish("Shortsword");
+
+        MagicItem item = new MagicItem();
+        item.setUrl("adamantine-weapon");
+        item.setName("Адамантитовое оружие");
+        item.setEnglish("Adamantine Weapon");
+        item.setCategory(MagicItemCategory.WEAPON);
+        item.setRarity(Rarity.UNCOMMON);
+        item.setItems(Set.of(longsword, shortsword));
+        Source source = new Source();
+        source.setAcronym("DMG");
+        item.setSource(source);
+
+        List<VttgMagicItem> variants = mapper.toVttgVariants(item, new HashMap<>());
+
+        assertEquals(2, variants.size());
+        assertEquals("Adamantine Weapon (Longsword)",
+                byName(variants, "Адамантитовое оружие (Длинный меч)").getNameEn());
+        assertEquals("Adamantine Weapon (Shortsword)",
+                byName(variants, "Адамантитовое оружие (Короткий меч)").getNameEn());
+    }
+
+    /** База названа в предмете — в английском названии её слово подменяется, как и в русском. */
+    @Test
+    void replacesBaseInEnglishNameOfLinkedVariant() {
+        Item chainMail = armorWithCategory("chain-mail", "Кольчуга", "Chain Mail", "75", ArmorCategory.HEAVY);
+        Item chainShirt =
+                armorWithCategory("chain-shirt", "Кольчужная рубаха", "Chain Shirt", "50", ArmorCategory.MEDIUM);
+
+        MagicItem item = new MagicItem();
+        item.setUrl("elven-chain");
+        item.setName("Эльфийская кольчуга");
+        item.setEnglish("Elven Chain Mail");
+        item.setCategory(MagicItemCategory.ARMOR);
+        item.setRarity(Rarity.UNCOMMON);
+        item.setItems(Set.of(chainMail, chainShirt));
+        Source source = new Source();
+        source.setAcronym("DMG");
+        item.setSource(source);
+
+        List<VttgMagicItem> variants = mapper.toVttgVariants(item, new HashMap<>());
+
+        assertEquals("Elven Chain Mail", byName(variants, "Эльфийская кольчуга").getNameEn());
+        assertEquals("Elven Chain Shirt", byName(variants, "Эльфийская кольчужная рубаха").getNameEn());
+    }
+
+    /** Базы из уточнения: слово «Armor», которого нет в названии предмета, подмене не мешает. */
+    @Test
+    void replacesBaseInEnglishNameOfClarificationVariant() {
+        when(itemRepository.findBaseByNameForVttgExport("латы"))
+                .thenReturn(List.of(armor("plate", "Латы", "Plate Armor", "1500")));
+        when(itemRepository.findBaseByNameForVttgExport("полулаты"))
+                .thenReturn(List.of(armor("half-plate", "Полулаты", "Half Plate Armor", "750")));
+
+        MagicItem item = new MagicItem();
+        item.setUrl("dwarven-plate");
+        item.setName("Латы дварфов");
+        item.setEnglish("Dwarven Plate");
+        item.setCategory(MagicItemCategory.ARMOR);
+        item.setRarity(Rarity.UNCOMMON);
+        item.setClarification("полулаты или латы");
+        Source source = new Source();
+        source.setAcronym("DMG");
+        item.setSource(source);
+
+        List<VttgMagicItem> variants = mapper.toVttgVariants(item, new HashMap<>());
+
+        assertEquals("Dwarven Plate", byName(variants, "Латы дварфов").getNameEn());
+        assertEquals("Dwarven Half Plate", byName(variants, "Полулаты дварфов").getNameEn());
+    }
+
+    /** Без английского названия у базы вариант остаётся без него: половинчатое имя хуже пустого. */
+    @Test
+    void leavesEnglishNameEmptyWhenBaseHasNone() {
+        Item longsword = longsword();
+        longsword.setEnglish(null);
+        Item shortsword = shortsword();
+        shortsword.setEnglish("Shortsword");
+
+        MagicItem item = new MagicItem();
+        item.setUrl("adamantine-weapon");
+        item.setName("Адамантитовое оружие");
+        item.setEnglish("Adamantine Weapon");
+        item.setCategory(MagicItemCategory.WEAPON);
+        item.setRarity(Rarity.UNCOMMON);
+        item.setItems(Set.of(longsword, shortsword));
+        Source source = new Source();
+        source.setAcronym("DMG");
+        item.setSource(source);
+
+        List<VttgMagicItem> variants = mapper.toVttgVariants(item, new HashMap<>());
+
+        assertNull(byName(variants, "Адамантитовое оружие (Длинный меч)").getNameEn());
+    }
+
     /**
      * Адамантиновый шаблон — правило «любой доспех из адамантина», а не предмет. В
      * компендиум идут конкретные предметы по связанным базам: их характеристики,

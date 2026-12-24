@@ -167,7 +167,9 @@ public class VttgMagicItemMapper {
                 result.add(map(item, item.getName(), base, item.getUrl(), item.getEnglish(), baseCache));
             } else {
                 String name = replaceAnchor(item.getName(), anchor, base);
-                result.add(map(item, name, base, variantUrl(item, base, baseCache), null, baseCache));
+                String english = variantEnglish(item,
+                        findBase(category, baseCache, anchor), findBase(category, baseCache, base));
+                result.add(map(item, name, base, variantUrl(item, base, baseCache), english, baseCache));
             }
         }
         return result;
@@ -638,6 +640,10 @@ public class VttgMagicItemMapper {
             return List.of(build(item, item.getName(), linked.get(0), item.getUrl(), item.getEnglish()));
         }
         String anchor = anchor(item.getName(), linked.stream().map(Item::getName).toList());
+        Item anchorBase = linked.stream()
+                .filter(base -> anchor != null && anchor.equalsIgnoreCase(base.getName()))
+                .findFirst()
+                .orElse(null);
         List<VttgMagicItem> result = new ArrayList<>(linked.size());
         for (Item base : linked) {
             if (anchor != null && base.getName() != null && base.getName().equalsIgnoreCase(anchor)) {
@@ -647,7 +653,8 @@ public class VttgMagicItemMapper {
                 String name = anchor != null
                         ? replaceAnchor(item.getName(), anchor, base.getName())
                         : item.getName() + " (" + base.getName() + ")";
-                result.add(build(item, name, base, variantUrlForLinked(item, base), null));
+                result.add(build(item, name, base, variantUrlForLinked(item, base),
+                        variantEnglish(item, anchorBase, base)));
             }
         }
         return result;
@@ -828,6 +835,44 @@ public class VttgMagicItemMapper {
                     : Character.toLowerCase(base.charAt(0)) + base.substring(1);
         }
         return name.substring(0, idx) + replacement + name.substring(idx + anchor.length());
+    }
+
+    /**
+     * Английское название варианта — по тем же правилам, что русское: слово базы, стоящее в
+     * названии, подменяется («Elven Chain Mail» → «Elven Chain Shirt»), а если его там нет — база
+     * дописывается в скобках («Adamantine Weapon (Mace)»). У доспехов слово «Armor» в названии
+     * предмета обычно опущено («Dwarven Plate» при базе «Plate Armor»), поэтому ищем и без него.
+     *
+     * @param anchorBase база, чьё название стоит в названии предмета; {@code null} — такой нет
+     * @param base       база варианта; {@code null} — не нашлась в таблице предметов
+     * @return {@code null}, если английского названия нет у самого предмета или у базы
+     */
+    private String variantEnglish(MagicItem item, Item anchorBase, Item base) {
+        String english = VttgItemMapper.cleanNameEn(item.getEnglish());
+        String baseEnglish = base == null ? null : VttgItemMapper.cleanNameEn(base.getEnglish());
+        if (english == null || baseEnglish == null) {
+            return null;
+        }
+        String anchorEnglish = anchorBase == null ? null : VttgItemMapper.cleanNameEn(anchorBase.getEnglish());
+        if (anchorEnglish != null) {
+            if (containsIgnoreCase(english, anchorEnglish)) {
+                return replaceAnchor(english, anchorEnglish, baseEnglish);
+            }
+            String shortAnchor = withoutArmorSuffix(anchorEnglish);
+            if (containsIgnoreCase(english, shortAnchor)) {
+                return replaceAnchor(english, shortAnchor, withoutArmorSuffix(baseEnglish));
+            }
+        }
+        return english + " (" + baseEnglish + ")";
+    }
+
+    private boolean containsIgnoreCase(String value, String part) {
+        return value.toLowerCase(Locale.ROOT).contains(part.toLowerCase(Locale.ROOT));
+    }
+
+    /** «Plate Armor» → «Plate»; название без этого слова на конце не меняется. */
+    private String withoutArmorSuffix(String english) {
+        return english.replaceFirst("(?i)\\s+armor$", "");
     }
 
     /** Бонус оружия/брони «+1/+2/+3» из названия, английского имени или уточнения; {@code null} — нет бонуса. */
