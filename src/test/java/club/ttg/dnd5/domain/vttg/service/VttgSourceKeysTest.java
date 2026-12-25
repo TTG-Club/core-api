@@ -43,6 +43,20 @@ class VttgSourceKeysTest {
         assertEquals(VttgSourceKeys.FALLBACK, VttgSourceKeys.of(null));
     }
 
+    /** Подпись — текущий акроним, даже если ключ остался от прежнего. */
+    @Test
+    void abbreviationFollowsCurrentAcronym() {
+        club.ttg.dnd5.domain.source.model.Source source = new club.ttg.dnd5.domain.source.model.Source();
+        source.setAcronym("WoW");
+        source.setVttgKey("ww");
+
+        assertEquals("ww", VttgSourceKeys.of(source));
+        assertEquals("WoW", VttgSourceKeys.abbreviationOf(source));
+
+        source.setAcronym("PHB24");
+        assertEquals("PHB", VttgSourceKeys.abbreviationOf(source));
+    }
+
     /** Разделители черт приходят картой — у них только собственный ключ. */
     @Test
     void collectsSourceKeyOfMapPayload() {

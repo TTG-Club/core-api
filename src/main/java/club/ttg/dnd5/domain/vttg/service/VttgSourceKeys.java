@@ -69,6 +69,20 @@ public final class VttgSourceKeys {
     }
 
     /**
+     * Аббревиатура источника для подписи в VTTG — текущий акроним, как на сайте.
+     *
+     * <p>Из ключа её выводить нельзя: после смены акронима ключ остаётся прежним
+     * ({@link Source#getVttgKey()}), и книга подписывалась бы старым сокращением.
+     * {@code PHB24} подписывается как {@code PHB}: в VTTG «Книга игрока» одна.</p>
+     *
+     * @param source источник сущности
+     */
+    static String abbreviationOf(Source source) {
+        String acronym = source.getAcronym();
+        return "PHB24".equalsIgnoreCase(acronym) ? "PHB" : acronym;
+    }
+
+    /**
      * Собирает ключи источников записи: её собственный и ключи вложенных записей
      * ({@link #NESTED_FIELDS}). Payload — либо дерево Jackson, либо карта (разделители черт).
      *

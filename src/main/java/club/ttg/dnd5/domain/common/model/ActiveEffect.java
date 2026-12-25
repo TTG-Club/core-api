@@ -273,6 +273,10 @@ public class ActiveEffect extends UnknownFieldsHolder {
         private String onSuccess;
         /** Согласная цель не бросает спасбросок. */
         private Boolean allowWilling;
+        /** Один бросок на несколько эффектов той же атаки или действия. */
+        private Boolean shared;
+        /** Порог провала: «если цель проваливает спасбросок на 5 или больше». */
+        private Integer failBy;
     }
 
     /** Периодический спасбросок для снятия эффекта. */

@@ -946,6 +946,30 @@ class VttgJsonContractTest {
     }
 
     /**
+     * Общий спасбросок и порог провала («Ручной арбалет дроу»: сон только при
+     * провале на 5 или больше) доходят до VTTG без потерь.
+     */
+    @Test
+    void activeEffectKeepsSharedSaveAndFailThreshold() throws Exception {
+        String json = """
+                {
+                  "id": "effect-drow-sleep",
+                  "name": "Бессознательный",
+                  "applySave": { "ability": "constitution", "dc": 12, "onSuccess": "negate", "shared": true, "failBy": 5 }
+                }
+                """;
+
+        ActiveEffect effect = mapper.readValue(json, ActiveEffect.class);
+
+        assertEquals(Boolean.TRUE, effect.getApplySave().getShared());
+        assertEquals(5, effect.getApplySave().getFailBy());
+
+        JsonNode save = mapper.readTree(mapper.writeValueAsString(effect)).get("applySave");
+
+        assertEquals(mapper.readTree(json).get("applySave"), save);
+    }
+
+    /**
      * Поля эффекта системы 0.8.66: «вырваться», ступени, заряды, растущие
      * модификаторы, сохранённый бросок, срок формулой, подавление состояний и
      * согласная цель. Без полей в модели API молча выбрасывал их при сохранении.

@@ -329,7 +329,7 @@ public class VttgChangesService {
                     String key = VttgSourceKeys.of(source);
                     if (keys.contains(key)) {
                         byKey.putIfAbsent(key, new VttgSource(key, source.getName(), source.getEnglish(),
-                                key.toUpperCase(Locale.ROOT)));
+                                VttgSourceKeys.abbreviationOf(source)));
                     }
                 });
         return List.copyOf(byKey.values());
