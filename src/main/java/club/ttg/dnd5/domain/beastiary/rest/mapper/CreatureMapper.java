@@ -117,6 +117,7 @@ public interface CreatureMapper {
     @Mapping(source = "section.sectionEnglish", target = "section.name.english")
     @Mapping(source = "section.sectionDescription", target = "section.description")
     @Mapping(target = "legendary.actions", source = "legendaryActions")
+    @Mapping(target = "legendary.description", source = "legendaryDescription")
     @Mapping(target = "legendary.count", source = "legendaryAction")
     @Mapping(target = "legendary.inLair", source = "legendaryActionInLair")
 
@@ -150,6 +151,7 @@ public interface CreatureMapper {
     @Mapping(source = "request.section.treasures", target = "section.treasures")
     @Mapping(source = "request.section.description", target = "section.sectionDescription")
     @Mapping(source = "request.legendary.actions", target = "legendaryActions")
+    @Mapping(source = "request.legendary.description", target = "legendaryDescription")
     @Mapping(source = "request.legendary.count", target = "legendaryAction")
     @Mapping(source = "request.legendary.inLair", target = "legendaryActionInLair")
     @Mapping(source = "request.defenses.vulnerabilities.values", target = "vulnerabilities")
@@ -185,6 +187,7 @@ public interface CreatureMapper {
     @Mapping(source = "request.section.treasures", target = "section.treasures")
     @Mapping(source = "request.section.description", target = "section.sectionDescription")
     @Mapping(source = "request.legendary.actions", target = "legendaryActions")
+    @Mapping(source = "request.legendary.description", target = "legendaryDescription")
     @Mapping(source = "request.legendary.count", target = "legendaryAction")
     @Mapping(source = "request.legendary.inLair", target = "legendaryActionInLair")
     @Mapping(source = "request.defenses.vulnerabilities.values", target = "vulnerabilities")
