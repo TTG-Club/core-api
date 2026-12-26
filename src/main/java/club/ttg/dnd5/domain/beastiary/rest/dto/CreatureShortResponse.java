@@ -18,6 +18,8 @@ public class CreatureShortResponse extends ShortResponse {
     private Long experience;
     @Schema(description = "Опыт за победу над существом в его логове; нет, если логова нет")
     private Long experienceInLair;
+    @Schema(description = "Опыт за победу над существом в мифическом столкновении; нет, если его у существа нет")
+    private Long experienceMythic;
     @Schema(description = "Коды типов существа", examples = {"HUMANOID", "UNDEAD"})
     private List<String> typeCodes;
     @Schema(description = "Уточнение типа существа", examples = {"гоблиноид"})

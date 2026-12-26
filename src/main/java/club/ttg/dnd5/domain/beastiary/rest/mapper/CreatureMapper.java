@@ -8,6 +8,7 @@ import club.ttg.dnd5.domain.beastiary.model.CreatureArmor;
 import club.ttg.dnd5.domain.beastiary.model.CreatureCategory;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSkill;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSpeeds;
+import club.ttg.dnd5.domain.beastiary.model.ExtraExperienceType;
 import club.ttg.dnd5.domain.beastiary.model.sense.Senses;
 import club.ttg.dnd5.domain.beastiary.model.speed.FlySpeed;
 import club.ttg.dnd5.domain.beastiary.model.speed.Speed;
@@ -62,6 +63,8 @@ public interface CreatureMapper {
     @Mapping(source = "types.values", target = "typeCodes")
     @Mapping(source = "types.text", target = "subtype")
     @Mapping(source = "section.sectionName", target = "family")
+    @Mapping(source = ".", target = "experienceInLair", qualifiedByName = "toLairExperience")
+    @Mapping(source = ".", target = "experienceMythic", qualifiedByName = "toMythicExperience")
     CreatureShortResponse toShort(Creature creature);
 
     /**
@@ -75,6 +78,8 @@ public interface CreatureMapper {
     @Mapping(source = "types.values", target = "typeCodes")
     @Mapping(source = "types.text", target = "subtype")
     @Mapping(source = "section.sectionName", target = "family")
+    @Mapping(source = ".", target = "experienceInLair", qualifiedByName = "toLairExperienceOfListItem")
+    @Mapping(source = ".", target = "experienceMythic", qualifiedByName = "toMythicExperienceOfListItem")
     CreatureShortResponse toShort(CreatureListItem creature);
 
     @BaseMapping.BaseSourceMapping
@@ -106,6 +111,7 @@ public interface CreatureMapper {
     @Mapping(target = "ac.text", source = "armor.text")
     @Mapping(target = "experience.value", source = "experience")
     @Mapping(target = "experience.inLair", source = "experienceInLair")
+    @Mapping(target = "experience.extraType", source = "experienceExtraType")
     @Mapping(target = "experience.suffix", source = "experienceSuffix")
     @Mapping(source = "section.sectionName", target = "section.name.name")
     @Mapping(source = "section.sectionEnglish", target = "section.name.english")
@@ -135,6 +141,7 @@ public interface CreatureMapper {
     @Mapping(source = "request.source.page", target = "sourcePage")
     @Mapping(source = "request.experience.value", target = "experience")
     @Mapping(source = "request.experience.inLair", target = "experienceInLair")
+    @Mapping(source = "request.experience.extraType", target = "experienceExtraType")
     @Mapping(source = "request.experience.suffix", target = "experienceSuffix")
     @Mapping(source = "request.section.name.name", target = "section.sectionName")
     @Mapping(source = "request.section.name.english", target = "section.sectionEnglish")
@@ -169,6 +176,7 @@ public interface CreatureMapper {
     @Mapping(source = "request.source.page", target = "sourcePage")
     @Mapping(source = "request.experience.value", target = "experience")
     @Mapping(source = "request.experience.inLair", target = "experienceInLair")
+    @Mapping(source = "request.experience.extraType", target = "experienceExtraType")
     @Mapping(source = "request.experience.suffix", target = "experienceSuffix")
     @Mapping(source = "request.section.name.name", target = "section.sectionName")
     @Mapping(source = "request.section.name.english", target = "section.sectionEnglish")
@@ -511,13 +519,16 @@ public interface CreatureMapper {
         if (creature.getExperience() == null) {
             return String.format("— (Опыт 0; БМ %s)", creature.getExperienceSuffix());
         }
-        var lair = creature.getExperienceInLair() == null ? "" : " или "+ creature.getExperienceInLair() + " в логове";
+        var extraType = Optional.ofNullable(creature.getExperienceExtraType()).orElse(ExtraExperienceType.LAIR);
+        var extra = creature.getExperienceInLair() == null
+                ? ""
+                : " или " + creature.getExperienceInLair() + " " + extraType.getLabel();
         var cr = ChallengeRating.getCr(creature.getExperience());
         if (creature.getExperience() < 0) {
             return String.format("%s (Опыт 0; БМ %s)", cr, creature.getExperienceSuffix());
         }
         var pb = ChallengeRating.getPb(creature.getExperience());
-        return String.format("%s (Опыт %d%s; БМ +%s)", cr, creature.getExperience(), lair, pb);
+        return String.format("%s (Опыт %d%s; БМ +%s)", cr, creature.getExperience(), extra, pb);
     }
 
     @Named("toShortChallengeRating")
@@ -528,6 +539,30 @@ public interface CreatureMapper {
     @Named("toShortChallengeRatingOfListItem")
     default String toShortChallengeRatingOfListItem(CreatureListItem creature) {
         return ChallengeRating.getCr(creature.getExperience());
+    }
+
+    @Named("toLairExperience")
+    default Long toLairExperience(Creature creature) {
+        return ExtraExperienceType.lairExperience(
+                creature.getExperienceInLair(), creature.getExperienceExtraType());
+    }
+
+    @Named("toLairExperienceOfListItem")
+    default Long toLairExperienceOfListItem(CreatureListItem creature) {
+        return ExtraExperienceType.lairExperience(
+                creature.getExperienceInLair(), creature.getExperienceExtraType());
+    }
+
+    @Named("toMythicExperience")
+    default Long toMythicExperience(Creature creature) {
+        return ExtraExperienceType.mythicExperience(
+                creature.getExperienceInLair(), creature.getExperienceExtraType());
+    }
+
+    @Named("toMythicExperienceOfListItem")
+    default Long toMythicExperienceOfListItem(CreatureListItem creature) {
+        return ExtraExperienceType.mythicExperience(
+                creature.getExperienceInLair(), creature.getExperienceExtraType());
     }
 
     @Named("toHabitats")

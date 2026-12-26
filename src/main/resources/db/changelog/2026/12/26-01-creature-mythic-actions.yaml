@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2026-12-26-01-creature-mythic-actions
+      author: Magistrus
+      changes:
+        # Мифические действия существа (вводный текст и список действий) и тип
+        # дополнительного опыта: LAIR (или null) — в логове, MYTHIC — за мифическое
+        # столкновение. Само число лежит в experience_in_lair.
+        - addColumn:
+            tableName: bestiary
+            columns:
+              - column:
+                  name: mythic
+                  type: jsonb
+              - column:
+                  name: experience_extra_type
+                  type: VARCHAR(16)
