@@ -175,9 +175,15 @@ public class Creature extends NamedEntity {
     private Long experience;
 
     /**
-     * Опыт в логове
+     * Дополнительный опыт: в логове или за мифическое столкновение, см. {@link #experienceExtraType}
      */
     private Long experienceInLair;
+
+    /**
+     * За что дополнительный опыт: в логове ({@code null} — тоже) или за мифическое столкновение
+     */
+    @Enumerated(EnumType.STRING)
+    private ExtraExperienceType experienceExtraType;
 
     /**
      * Дополнительный текст в ПО
@@ -228,6 +234,13 @@ public class Creature extends NamedEntity {
     @Type(JsonType.class)
     @Column(columnDefinition = "jsonb")
     private Collection<CreatureAction> legendaryActions;
+
+    /**
+     * Мифические действия
+     */
+    @Type(JsonType.class)
+    @Column(columnDefinition = "jsonb")
+    private CreatureMythic mythic;
 
     /**
      * Логово

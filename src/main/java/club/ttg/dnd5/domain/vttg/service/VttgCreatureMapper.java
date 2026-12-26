@@ -7,6 +7,7 @@ import club.ttg.dnd5.domain.beastiary.model.CreatureLair;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSection;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSkill;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSpeeds;
+import club.ttg.dnd5.domain.beastiary.model.ExtraExperienceType;
 import club.ttg.dnd5.domain.beastiary.model.CreatureTrait;
 import club.ttg.dnd5.domain.beastiary.model.action.AttackType;
 import club.ttg.dnd5.domain.beastiary.model.action.CooldownTurns;
@@ -666,8 +667,10 @@ public class VttgCreatureMapper {
         if (creature.getLegendaryActionInLair() > 0) {
             result.put("legendaryActionCount", (int) creature.getLegendaryActionInLair());
         }
-        if (creature.getExperienceInLair() != null && creature.getExperienceInLair() > 0) {
-            result.put("experience", creature.getExperienceInLair());
+        Long lairExperience = ExtraExperienceType.lairExperience(
+                creature.getExperienceInLair(), creature.getExperienceExtraType());
+        if (lairExperience != null && lairExperience > 0) {
+            result.put("experience", lairExperience);
         }
         return result;
     }

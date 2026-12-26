@@ -459,3 +459,5 @@ databaseChangeLog:
       file: db/changelog/2026/12/16-01-article-publish-to-site.yaml
   - include:
       file: db/changelog/2026/12/17-01-restore-unknown-challenge-rating.yaml
+  - include:
+      file: db/changelog/2026/12/26-01-creature-mythic-actions.yaml

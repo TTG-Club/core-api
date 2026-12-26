@@ -65,8 +65,12 @@ public class CreatureListItem
     /** Опыт. */
     private Long experience;
 
-    /** Опыт в логове. */
+    /** Дополнительный опыт, см. {@link #experienceExtraType}. */
     private Long experienceInLair;
+
+    /** За что дополнительный опыт; {@code null} — в логове. */
+    @Enumerated(EnumType.STRING)
+    private ExtraExperienceType experienceExtraType;
 
     @Type(JsonType.class)
     @Column(columnDefinition = "jsonb")
