@@ -127,6 +127,21 @@ class CreatureMapperTest {
                 saved.getSpellcasting().getFirst().getId());
     }
 
+    /** Описание легендарных действий раньше терялось: ни форма, ни сохранение его не читали. */
+    @Test
+    void formKeepsLegendaryDescriptionThroughSaveCycle() {
+        Creature creature = new Creature();
+        creature.setLegendaryDescription("[\"Своё описание\"]");
+
+        CreatureRequest request = mapper.toRequest(creature);
+
+        Creature saved = new Creature();
+        mapper.updateEntity(request, null, saved);
+
+        assertEquals("[\"Своё описание\"]", saved.getLegendaryDescription());
+        assertEquals("[\"Своё описание\"]", mapper.toEntity(request, null).getLegendaryDescription());
+    }
+
     /** Мифические действия переживают круг через форму вместе с вводным текстом. */
     @Test
     void formKeepsMythicActionsThroughSaveCycle() {
