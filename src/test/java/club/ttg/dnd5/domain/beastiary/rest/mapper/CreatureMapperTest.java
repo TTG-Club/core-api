@@ -2,7 +2,10 @@ package club.ttg.dnd5.domain.beastiary.rest.mapper;
 
 import club.ttg.dnd5.domain.beastiary.model.Creature;
 import club.ttg.dnd5.domain.beastiary.model.CreatureCategory;
+import club.ttg.dnd5.domain.beastiary.model.CreatureMythic;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSection;
+import club.ttg.dnd5.domain.beastiary.model.ExtraExperienceType;
+import club.ttg.dnd5.domain.beastiary.model.action.CreatureAction;
 import club.ttg.dnd5.domain.beastiary.model.spellcasting.CreatureSpellComponents;
 import club.ttg.dnd5.domain.beastiary.model.spellcasting.CreatureSpellGroup;
 import club.ttg.dnd5.domain.beastiary.model.spellcasting.CreatureSpellRef;
@@ -20,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -35,6 +39,9 @@ class CreatureMapperTest {
 
     @Mock
     private EntityBaseUrlMapping entityBaseUrlMapping;
+
+    @Spy
+    private ActionMapper actionMapper = new ActionMapperImpl();
 
     @InjectMocks
     private CreatureMapperImpl mapper;
@@ -120,6 +127,58 @@ class CreatureMapperTest {
                 saved.getSpellcasting().getFirst().getId());
     }
 
+    /** Мифические действия переживают круг через форму вместе с вводным текстом. */
+    @Test
+    void formKeepsMythicActionsThroughSaveCycle() {
+        CreatureAction voidBody = new CreatureAction();
+        voidBody.setName("Тело пустоты");
+        voidBody.setEnglish("Void Body");
+        voidBody.setDescription("[\"Описание действия\"]");
+
+        CreatureMythic mythic = new CreatureMythic();
+        mythic.setDescription("[\"Условие доступности\"]");
+        mythic.setActions(List.of(voidBody));
+
+        Creature creature = new Creature();
+        creature.setMythic(mythic);
+
+        Creature saved = new Creature();
+        mapper.updateEntity(mapper.toRequest(creature), null, saved);
+
+        assertEquals("[\"Условие доступности\"]", saved.getMythic().getDescription());
+        assertEquals(List.of(voidBody), List.copyOf(saved.getMythic().getActions()));
+    }
+
+    /** Опыт за мифическое столкновение переживает круг через форму и виден в строке ПО. */
+    @Test
+    void showsMythicEncounterExperienceInChallengeRating() {
+        Creature creature = new Creature();
+        creature.setExperience(10000L);
+        creature.setExperienceInLair(30000L);
+        creature.setExperienceExtraType(ExtraExperienceType.MYTHIC);
+
+        Creature saved = new Creature();
+        mapper.updateEntity(mapper.toRequest(creature), null, saved);
+
+        assertEquals("13 (Опыт 10000 или 30000 как мифическое столкновение; БМ +5)",
+                mapper.toChallengeRating(saved));
+
+        assertNull(mapper.toLairExperience(saved));
+        assertEquals(30000L, mapper.toMythicExperience(saved));
+
+        // Записи, заведённые до появления выбора, — опыт в логове.
+        saved.setExperienceExtraType(null);
+        assertEquals("13 (Опыт 10000 или 30000 в логове; БМ +5)", mapper.toChallengeRating(saved));
+        assertEquals(30000L, mapper.toLairExperience(saved));
+        assertNull(mapper.toMythicExperience(saved));
+    }
+
+    /** Существо без мифических действий не заводит пустой блок само. */
+    @Test
+    void formLeavesMythicEmptyWhenItWasNotFilled() {
+        assertNull(mapper.toRequest(new Creature()).getMythic());
+    }
+
     /** Существо без блоков не заводит их само: пустой список — это не «блок есть». */
     @Test
     void formLeavesSpellcastingEmptyWhenItWasNotFilled() {
@@ -165,8 +224,13 @@ class CreatureMapperTest {
         creature.setAlignment(Alignment.CHAOTIC_NEUTRAL);
         creature.setCompanions(List.of("wolf-mm"));
         creature.setExperience(50L);
+        creature.setExperienceInLair(150L);
+        creature.setExperienceExtraType(ExtraExperienceType.MYTHIC);
 
         var response = mapper.toShort(creature);
+
+        assertNull(response.getExperienceInLair());
+        assertEquals(150L, response.getExperienceMythic());
 
         assertEquals(List.of("FEY"), response.getTypeCodes());
         assertEquals("гоблиноид", response.getSubtype());

@@ -64,6 +64,9 @@ public class CreatureDetailResponse extends BaseResponse {
     @Schema(description ="Легендарные действия")
     private LegendaryActionResponse legendary;
 
+    @Schema(description = "Мифические действия")
+    private CreatureMythicResponse mythic;
+
     @Schema(description ="Описание логова")
     private CreatureLairResponse lair;
 

@@ -67,6 +67,8 @@ public class CreatureRequest extends BaseRequest {
     private Collection<ActionRequest> reactions;
     @Schema(description = "Легендарные действия")
     private LegendaryActionRequest legendary;
+    @Schema(description = "Мифические действия", requiredMode = Schema.RequiredMode.NOT_REQUIRED)
+    private CreatureMythicRequest mythic;
     @Schema(description = "Описание логова")
     private CreatureLairRequest lair;
     @Schema(description = "Секция описательных характеристик существа")
