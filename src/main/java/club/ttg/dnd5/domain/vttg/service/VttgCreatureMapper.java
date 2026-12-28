@@ -201,6 +201,7 @@ public class VttgCreatureMapper {
         result.put("skills", skills(creature.getSkills()));
         result.put("defenses", defenses(creature));
         result.put("senses", senses(creature));
+        putIfNotNull(result, "senseRanges", senseRanges(creature.getSenses()));
         result.put("languages", languages(creature));
         putIfHasText(result, "languagesNote", languagesNote(creature));
         putIfHasText(result, "gear", gear(creature));
@@ -705,6 +706,28 @@ public class VttgCreatureMapper {
     }
 
     /**
+     * Особые чувства числами, в футах: по ним система считает, кого существо видит. Строка
+     * {@code senses} остаётся рядом — это подпись статблока, и старые версии системы достают
+     * дальности из неё.
+     *
+     * <p>Тёмного зрения здесь нет: его дальность система берёт у фишки
+     * ({@code token.vision.darkvision}).</p>
+     *
+     * @param senses чувства существа.
+     * @return дальности тех чувств, что у существа есть, или {@code null}, если нет ни одного.
+     */
+    private Map<String, Object> senseRanges(Senses senses) {
+        if (senses == null) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        putIfPositive(result, "blindsight", senses.getBlindsight());
+        putIfPositive(result, "truesight", senses.getTruesight());
+        putIfPositive(result, "tremorsense", senses.getTremorsense());
+        return result.isEmpty() ? null : result;
+    }
+
+    /**
      * Языки — названиями справочника листа ({@link VttgDictionaries#language}), как у
      * персонажа: ключ enum'а лист не узнаёт и показывает «своим языком», галочка в
      * списке не встаёт.
@@ -872,6 +895,12 @@ public class VttgCreatureMapper {
     private void putIfHasText(Map<String, Object> map, String key, String value) {
         if (StringUtils.hasText(value)) {
             map.put(key, value);
+        }
+    }
+
+    private void putIfPositive(Map<String, Object> map, String key, Short value) {
+        if (value != null && value > 0) {
+            map.put(key, value.intValue());
         }
     }
 

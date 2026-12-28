@@ -1198,6 +1198,47 @@ class VttgJsonContractTest {
     }
 
     /**
+     * Словарь системы 1.2.31: флаг «видит невидимое» — у эффекта и у его ступени —
+     * и перенос зоны в выбранную точку ({@code moveArea} с {@code kind: point}) по
+     * кнопке («Лунный луч»). Бэкенд ни флаги, ни виды сдвига не проверяет, и новые
+     * значения обязаны пройти круг байт-в-байт.
+     */
+    @Test
+    void activeEffectKeepsSeeInvisibleFlagAndMoveAreaToPoint() throws Exception {
+        String json = """
+                {
+                  "id": "effect-vision",
+                  "name": "Видение невидимого и перенос зоны",
+                  "flags": ["vision.seeInvisible"],
+                  "effectTarget": "self",
+                  "triggers": [
+                    {
+                      "id": "trigger_moonbeam_move",
+                      "event": "activate",
+                      "cost": "action",
+                      "actions": [{ "type": "moveArea", "kind": "point", "distance": 60 }]
+                    }
+                  ],
+                  "stages": [{ "label": "I", "flags": ["vision.seeInvisible"] }]
+                }
+                """;
+
+        ActiveEffect effect = mapper.readValue(json, ActiveEffect.class);
+
+        assertEquals(
+                mapper.writeValueAsString(mapper.readTree(json)),
+                mapper.writeValueAsString(effect));
+
+        JsonNode moveArea = effect.getTriggers().getFirst().get("actions").get(0);
+
+        assertEquals(List.of("vision.seeInvisible"), effect.getFlags());
+        assertEquals(List.of("vision.seeInvisible"), effect.getStages().getFirst().getFlags());
+        assertEquals("activate", effect.getTriggers().getFirst().get("event").asText());
+        assertEquals("point", moveArea.get("kind").asText());
+        assertEquals(60, moveArea.get("distance").asInt());
+    }
+
+    /**
      * Поля системы, которых модель ещё не знает, у эффекта, спасброска при
      * наложении, строки изменения и ауры переживают круг: иначе следующее
      * обновление системы снова молча стирало бы заполненное. Значения — любого
