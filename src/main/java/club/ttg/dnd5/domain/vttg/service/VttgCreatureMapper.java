@@ -33,8 +33,8 @@ import club.ttg.dnd5.domain.common.dictionary.RechargeType;
 import club.ttg.dnd5.domain.common.dictionary.Size;
 import club.ttg.dnd5.domain.common.model.DamagePart;
 import club.ttg.dnd5.domain.spell.model.AreaOfEffect;
-import club.ttg.dnd5.domain.spell.model.enums.AreaOfEffectType;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgCreature;
+import club.ttg.dnd5.domain.vttg.rest.dto.VttgSpellAreaOfEffect;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -642,30 +642,23 @@ public class VttgCreatureMapper {
     }
 
     /**
-     * Область воздействия механики. Формы переводятся той же картой, что у заклинания:
-     * словарь сайта шире словаря шаблонов VTTG, и своей карты у существа быть не должно.
+     * Область воздействия механики. Переводится там же, где у заклинания
+     * ({@link VttgAreaOfEffects}): словарь сайта шире словаря шаблонов VTTG, и своей карты
+     * у существа быть не должно.
      *
      * @param area область воздействия записи.
      * @return область в формате компендиума.
      */
     private Map<String, Object> areaOfEffect(AreaOfEffect area) {
+        VttgSpellAreaOfEffect exported = VttgAreaOfEffects.toVttg(area);
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("shape", areaShape(area.getType()));
-        result.put("size", area.getValue1());
-        result.put("unit", "ft");
-        if (area.getType() == AreaOfEffectType.LINE) {
-            putIfNotNull(result, "width", area.getValue2());
-        }
+        result.put("shape", exported.getShape());
+        result.put("size", exported.getSize());
+        result.put("unit", exported.getUnit());
+        putIfNotNull(result, "width", exported.getWidth());
+        putIfNotNull(result, "height", exported.getHeight());
+        putIfNotNull(result, "figure", exported.getFigure());
         return result;
-    }
-
-    private String areaShape(AreaOfEffectType type) {
-        return switch (type) {
-            case CONE -> "cone";
-            case CUBE -> "rect";
-            case LINE -> "ray";
-            case CYLINDER, EMANATION, SPHERE -> "circle";
-        };
     }
 
     /**

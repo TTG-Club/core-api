@@ -141,6 +141,21 @@ class ActionMapperTest {
                 raw.get("damageParts").get(0).get("formula").asText());
     }
 
+    /** Высота области переживает круг формы: запрос → JSONB записи → {@code /raw}. */
+    @Test
+    void keepsAreaHeightThroughFormRoundTrip() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        ActionRequest request = json.readValue("""
+                {"name": {"rus": "Паутина"},
+                 "effect": {"areaOfEffect": {"type": "CUBE", "value1": 20, "height": 5}}}""",
+                ActionRequest.class);
+
+        CreatureAction stored = mapper.toEntity(request);
+        CreatureAction reloaded = json.readValue(json.writeValueAsString(stored), CreatureAction.class);
+
+        assertEquals(5, mapper.toRequest(reloaded).getEffect().getAreaOfEffect().getHeight());
+    }
+
     /** «Раз в N ходов» переживает круг формы: запрос → JSONB записи → {@code /raw}. */
     @Test
     void keepsCooldownTurnsThroughFormRoundTrip() throws Exception {
