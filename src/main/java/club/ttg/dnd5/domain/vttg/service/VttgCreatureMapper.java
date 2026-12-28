@@ -4,6 +4,7 @@ import club.ttg.dnd5.domain.beastiary.model.Creature;
 import club.ttg.dnd5.domain.common.model.SectionType;
 import club.ttg.dnd5.domain.beastiary.model.CreatureAbility;
 import club.ttg.dnd5.domain.beastiary.model.CreatureLair;
+import club.ttg.dnd5.domain.beastiary.model.CreatureMythic;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSection;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSkill;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSpeeds;
@@ -201,6 +202,7 @@ public class VttgCreatureMapper {
         result.put("skills", skills(creature.getSkills()));
         result.put("defenses", defenses(creature));
         result.put("senses", senses(creature));
+        putIfNotNull(result, "senseRanges", senseRanges(creature.getSenses()));
         result.put("languages", languages(creature));
         putIfHasText(result, "languagesNote", languagesNote(creature));
         putIfHasText(result, "gear", gear(creature));
@@ -212,6 +214,8 @@ public class VttgCreatureMapper {
         result.put("bonusActions", actions(creature.getBonusActions()));
         result.put("reactions", actions(creature.getReactions()));
         result.put("legendary", legendary(creature));
+        // Мифических действий у большинства существ нет: ключ уходит только с содержимым.
+        putIfNotNull(result, "mythic", mythic(creature));
         if (creature.getLair() != null) {
             result.put("lair", lair(creature));
         }
@@ -248,6 +252,39 @@ public class VttgCreatureMapper {
         result.put("count", creature.getLegendaryAction());
         result.put("actions", actions(creature.getLegendaryActions()));
         putIfHasText(result, "description", description(creature.getLegendaryDescription()));
+        return result;
+    }
+
+    /**
+     * Блок мифических действий: вводный текст, сами действия и опыт за мифическое
+     * столкновение. Своего счётчика у блока нет — действия тратят использования
+     * легендарных.
+     *
+     * <p>Опыт лежит на самом существе и может быть заведён раньше действий, поэтому блок
+     * уходит и с одним опытом. Список действий в нём есть всегда, даже пустой, — как у
+     * легендарных.</p>
+     *
+     * @param creature существо.
+     * @return блок мифических действий в формате компендиума или {@code null}, если
+     *         заполнять нечего.
+     */
+    private Map<String, Object> mythic(Creature creature) {
+        CreatureMythic mythic = creature.getMythic();
+        String description = mythic == null ? null : description(mythic.getDescription());
+        List<Map<String, Object>> actions = actions(mythic == null ? null : mythic.getActions());
+        Long experience = ExtraExperienceType.mythicExperience(
+                creature.getExperienceInLair(), creature.getExperienceExtraType());
+        boolean hasExperience = experience != null && experience > 0;
+        // Пустой блок форма сайта шлёт у каждого существа.
+        if (description == null && actions.isEmpty() && !hasExperience) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        putIfHasText(result, "description", description);
+        result.put("actions", actions);
+        if (hasExperience) {
+            result.put("experience", experience);
+        }
         return result;
     }
 
@@ -705,6 +742,28 @@ public class VttgCreatureMapper {
     }
 
     /**
+     * Особые чувства числами, в футах: по ним система считает, кого существо видит. Строка
+     * {@code senses} остаётся рядом — это подпись статблока, и старые версии системы достают
+     * дальности из неё.
+     *
+     * <p>Тёмного зрения здесь нет: его дальность система берёт у фишки
+     * ({@code token.vision.darkvision}).</p>
+     *
+     * @param senses чувства существа.
+     * @return дальности тех чувств, что у существа есть, или {@code null}, если нет ни одного.
+     */
+    private Map<String, Object> senseRanges(Senses senses) {
+        if (senses == null) {
+            return null;
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        putIfPositive(result, "blindsight", senses.getBlindsight());
+        putIfPositive(result, "truesight", senses.getTruesight());
+        putIfPositive(result, "tremorsense", senses.getTremorsense());
+        return result.isEmpty() ? null : result;
+    }
+
+    /**
      * Языки — названиями справочника листа ({@link VttgDictionaries#language}), как у
      * персонажа: ключ enum'а лист не узнаёт и показывает «своим языком», галочка в
      * списке не встаёт.
@@ -872,6 +931,12 @@ public class VttgCreatureMapper {
     private void putIfHasText(Map<String, Object> map, String key, String value) {
         if (StringUtils.hasText(value)) {
             map.put(key, value);
+        }
+    }
+
+    private void putIfPositive(Map<String, Object> map, String key, Short value) {
+        if (value != null && value > 0) {
+            map.put(key, value.intValue());
         }
     }
 
