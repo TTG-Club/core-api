@@ -10,9 +10,11 @@ import club.ttg.dnd5.domain.beastiary.model.CreatureCategory;
 import club.ttg.dnd5.domain.beastiary.model.CreatureHit;
 import club.ttg.dnd5.domain.beastiary.model.CreatureInitiative;
 import club.ttg.dnd5.domain.beastiary.model.CreatureLair;
+import club.ttg.dnd5.domain.beastiary.model.CreatureMythic;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSection;
 import club.ttg.dnd5.domain.beastiary.model.CreatureSize;
 import club.ttg.dnd5.domain.beastiary.model.CreatureTrait;
+import club.ttg.dnd5.domain.beastiary.model.ExtraExperienceType;
 import club.ttg.dnd5.domain.beastiary.model.action.AttackType;
 import club.ttg.dnd5.domain.beastiary.model.action.CreatureActionEffect;
 import club.ttg.dnd5.domain.beastiary.model.action.CreatureAction;
@@ -966,6 +968,59 @@ class VttgCreatureMapperTest {
 
         assertEquals(18000L, mapped.get("experience"));
         assertEquals(4, mapped.get("legendaryActionCount"));
+    }
+
+    /** Мифические действия уезжают своим блоком: вводный текст, записи с механикой и опыт. */
+    @Test
+    void exportsMythicActionsWithDescriptionAndExperience() {
+        Creature creature = creature("arasta-mm");
+        creature.setExperienceInLair(66000L);
+        creature.setExperienceExtraType(ExtraExperienceType.MYTHIC);
+        CreatureAction web = action("Паутина", "[\"Mythic {@i action}\"]");
+        web.setEnglish("Web of Hair");
+        CreatureActionEffect effect = new CreatureActionEffect();
+        effect.setAttackBonus(12);
+        web.setEffect(effect);
+        CreatureMythic mythic = new CreatureMythic();
+        mythic.setDescription("[\"Доступны после {@b особенности}\"]");
+        mythic.setActions(List.of(web));
+        creature.setMythic(mythic);
+
+        Map<?, ?> mapped = (Map<?, ?>) mapper.toVttg(creature).getSystem().get("mythic");
+
+        assertEquals("Доступны после **особенности**", mapped.get("description"));
+        assertEquals(66000L, mapped.get("experience"));
+        assertActionDescription(mapped, "actions", List.of("Mythic *action*"));
+        Map<?, ?> mappedWeb = (Map<?, ?>) ((List<?>) mapped.get("actions")).getFirst();
+        assertEquals("Web of Hair", mappedWeb.get("nameEn"));
+        assertEquals(12, mappedWeb.get("attackBonus"));
+    }
+
+    /** Мифический опыт без самих действий: блок уходит, а опытом в логове не становится. */
+    @Test
+    void exportsMythicExperienceApartFromLair() {
+        Creature creature = creature("arasta-mm");
+        creature.setExperienceInLair(66000L);
+        creature.setExperienceExtraType(ExtraExperienceType.MYTHIC);
+        creature.setLair(new CreatureLair());
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals(Map.of("actions", List.of(), "experience", 66000L), system.get("mythic"));
+        assertFalse(((Map<?, ?>) system.get("lair")).containsKey("experience"));
+    }
+
+    /** Пустой блок формы и опыт в логове мифического блока не заводят. */
+    @Test
+    void skipsEmptyMythicBlock() {
+        Creature creature = creature("goblin-mm");
+        creature.setExperienceInLair(18000L);
+        CreatureMythic mythic = new CreatureMythic();
+        mythic.setActions(List.of());
+        creature.setMythic(mythic);
+
+        assertFalse(mapper.toVttg(creature).getSystem().containsKey("mythic"));
+        assertFalse(mapper.toVttg(creature("wolf-mm")).getSystem().containsKey("mythic"));
     }
 
     /** Нулевые поправки логова не кладём: ноль легендарных действий — это их отсутствие. */
