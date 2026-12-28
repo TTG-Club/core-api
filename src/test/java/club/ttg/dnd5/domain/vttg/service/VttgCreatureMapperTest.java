@@ -604,6 +604,53 @@ class VttgCreatureMapperTest {
         assertFalse(system.containsKey("sizeOptions"));
     }
 
+    /**
+     * Особые чувства едут числами в порядке словаря системы. Тёмное зрение в них не попадает —
+     * оно у фишки, — а строка статблока остаётся прежней: её читают старые версии системы.
+     */
+    @Test
+    void exportsSenseRanges() {
+        Creature creature = creature("test-creature");
+        creature.setSenses(senses(120, 60, 30, 10));
+
+        VttgCreature result = mapper.toVttg(creature);
+        Map<String, Object> system = result.getSystem();
+        Map<?, ?> senseRanges = (Map<?, ?>) system.get("senseRanges");
+
+        assertEquals(Map.of("blindsight", 60, "truesight", 30, "tremorsense", 10), senseRanges);
+        assertEquals(List.of("blindsight", "truesight", "tremorsense"), List.copyOf(senseRanges.keySet()));
+        assertEquals("тёмное зрение 120 фт., слепое зрение 60 фт., истинное зрение 30 фт., "
+                + "чувство вибрации 10 фт., пассивная Внимательность 14", system.get("senses"));
+        assertEquals(120, ((Map<?, ?>) result.getToken().get("vision")).get("darkvision"));
+    }
+
+    /** Чувства, которого у существа нет, нет и среди дальностей; ноль — тоже «нет чувства». */
+    @Test
+    void exportsOnlyExistingSenseRanges() {
+        Creature creature = creature("bat-mm");
+        creature.setSenses(senses(null, 60, null, 0));
+
+        Map<String, Object> system = mapper.toVttg(creature).getSystem();
+
+        assertEquals(Map.of("blindsight", 60), system.get("senseRanges"));
+    }
+
+    /** Особых чувств нет — ключа тоже нет, даже когда существо видит в темноте. */
+    @Test
+    void skipsSenseRangesWithoutSpecialSenses() {
+        Creature withDarkvision = creature("goblin-mm");
+        withDarkvision.setSenses(senses(60, null, null, null));
+        Creature withZeroes = creature("commoner-mm");
+        withZeroes.setSenses(senses(null, 0, 0, 0));
+
+        Map<String, Object> system = mapper.toVttg(withDarkvision).getSystem();
+
+        assertFalse(system.containsKey("senseRanges"));
+        assertEquals("тёмное зрение 60 фт., пассивная Внимательность 14", system.get("senses"));
+        assertFalse(mapper.toVttg(withZeroes).getSystem().containsKey("senseRanges"));
+        assertFalse(mapper.toVttg(creature("shadow-mm")).getSystem().containsKey("senseRanges"));
+    }
+
     /** Владение инициативой из статблока добавляет бонус мастерства по опасности. */
     @Test
     void addsProficiencyBonusToInitiativeWhenCreatureIsProficient() {
@@ -1443,6 +1490,20 @@ class VttgCreatureMapperTest {
         result.setName(url);
         result.setDescription("");
         return result;
+    }
+
+    private Senses senses(Integer darkvision, Integer blindsight, Integer truesight, Integer tremorsense) {
+        Senses result = new Senses();
+        result.setDarkvision(feet(darkvision));
+        result.setBlindsight(feet(blindsight));
+        result.setTruesight(feet(truesight));
+        result.setTremorsense(feet(tremorsense));
+        result.setPassivePerception((byte) 14);
+        return result;
+    }
+
+    private Short feet(Integer value) {
+        return value == null ? null : value.shortValue();
     }
 
     private CreatureAbilities abilitiesWithDexterity(int value) {
