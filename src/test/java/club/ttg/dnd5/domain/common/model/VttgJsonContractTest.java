@@ -1415,6 +1415,36 @@ class VttgJsonContractTest {
     }
 
     /**
+     * Высота области переживает JSONB заклинания и записи существа — модель у них одна.
+     * Ноль («только по земле») — значение, и потеряться как «пусто» он не должен.
+     */
+    @Test
+    void areaOfEffectKeepsHeight() throws Exception {
+        SpellEffect wall = mapper.readValue("""
+                {"areaOfEffect": {"type": "LINE", "value1": 60, "value2": 1, "height": 20}}""", SpellEffect.class);
+        CreatureActionEffect ground = mapper.readValue("""
+                {"areaOfEffect": {"type": "CUBE", "value1": 20, "height": 0}}""", CreatureActionEffect.class);
+
+        assertEquals(1, wall.getAreaOfEffect().getValue2());
+        assertEquals(20, wall.getAreaOfEffect().getHeight());
+        assertEquals(0, ground.getAreaOfEffect().getHeight());
+        assertTrue(mapper.writeValueAsString(wall).contains("\"height\":20"));
+        assertTrue(mapper.writeValueAsString(ground).contains("\"height\":0"));
+    }
+
+    /** Запись, сохранённая до появления высоты, читается и пишется обратно без изменений. */
+    @Test
+    void areaOfEffectWithoutHeightStaysAsStored() throws Exception {
+        String stored = """
+                {"areaOfEffect": {"type": "CYLINDER", "value1": 5, "value2": 40}}""";
+
+        SpellEffect effect = mapper.readValue(stored, SpellEffect.class);
+
+        assertNull(effect.getAreaOfEffect().getHeight());
+        assertEquals(mapper.readTree(stored), mapper.valueToTree(effect));
+    }
+
+    /**
      * Незаполненная механика: форма шлёт её у каждой записи, и она НЕ должна выглядеть
      * заведённой — иначе выгрузка бросила бы разбор описания у записи, где ничего не завели.
      */

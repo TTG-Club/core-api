@@ -551,6 +551,48 @@ class VttgCreatureMapperTest {
         assertEquals("rect", authoredShape(AreaOfEffectType.CUBE));
     }
 
+    /** Цилиндр: высота — второе значение области, поле {@code height} к нему не относится. */
+    @Test
+    void cylinderExportsHeightFromSecondValue() {
+        assertEquals(Map.of("shape", "circle", "size", 20, "unit", "ft", "height", 60, "figure", "cylinder"),
+                mappedArea(area(AreaOfEffectType.CYLINDER, 20, 60, null)));
+        assertEquals(Map.of("shape", "circle", "size", 20, "unit", "ft", "figure", "cylinder"),
+                mappedArea(area(AreaOfEffectType.CYLINDER, 20, null, 60)));
+    }
+
+    /** Линия: второе значение занято шириной, поэтому высота стены — отдельное поле. */
+    @Test
+    void lineExportsWallHeight() {
+        assertEquals(Map.of("shape", "ray", "size", 60, "unit", "ft", "width", 5, "height", 20),
+                mappedArea(area(AreaOfEffectType.LINE, 60, 5, 20)));
+        assertEquals(Map.of("shape", "ray", "size", 60, "unit", "ft", "width", 5),
+                mappedArea(area(AreaOfEffectType.LINE, 60, 5, null)));
+    }
+
+    /** Куб: ноль — «только по земле», а не пропуск; отрицательная высота не уезжает. */
+    @Test
+    void cubeExportsHeightOnlyWhenItDiffersFromSide() {
+        Map<String, Object> plainCube = Map.of("shape", "rect", "size", 20, "unit", "ft");
+
+        assertEquals(Map.of("shape", "rect", "size", 20, "unit", "ft", "height", 0),
+                mappedArea(area(AreaOfEffectType.CUBE, 20, null, 0)));
+        assertEquals(Map.of("shape", "rect", "size", 20, "unit", "ft", "height", 5),
+                mappedArea(area(AreaOfEffectType.CUBE, 20, null, 5)));
+        assertEquals(plainCube, mappedArea(area(AreaOfEffectType.CUBE, 20, null, null)));
+        assertEquals(plainCube, mappedArea(area(AreaOfEffectType.CUBE, 20, null, -5)));
+    }
+
+    /** Кругом уходят три разные фигуры — различает их {@code figure}; высоты у них нет. */
+    @Test
+    void sphereAndEmanationExportFigureWithoutHeight() {
+        assertEquals(Map.of("shape", "circle", "size", 20, "unit", "ft", "figure", "sphere"),
+                mappedArea(area(AreaOfEffectType.SPHERE, 20, 30, 40)));
+        assertEquals(Map.of("shape", "circle", "size", 10, "unit", "ft", "figure", "emanation"),
+                mappedArea(area(AreaOfEffectType.EMANATION, 10, 30, 40)));
+        assertEquals(Map.of("shape", "cone", "size", 15, "unit", "ft"),
+                mappedArea(area(AreaOfEffectType.CONE, 15, 30, 40)));
+    }
+
     /**
      * В initiative — полное значение, как на карточке сайта («13 / +3» — пассивное значение и
      * модификатор). В initiativeBonus — только добавка сверх ЛОВ: модификатор VTTG прибавит сам.
@@ -1303,11 +1345,16 @@ class VttgCreatureMapperTest {
     }
 
     private String authoredShape(AreaOfEffectType type) {
-        AreaOfEffect area = new AreaOfEffect();
-        area.setType(type);
-        area.setValue1(20);
+        return (String) mappedArea(area(type, 20, null, null)).get("shape");
+    }
 
-        return (String) mappedArea(area).get("shape");
+    private AreaOfEffect area(AreaOfEffectType type, int value1, Integer value2, Integer height) {
+        AreaOfEffect result = new AreaOfEffect();
+        result.setType(type);
+        result.setValue1(value1);
+        result.setValue2(value2);
+        result.setHeight(height);
+        return result;
     }
 
     private Map<?, ?> mappedArea(AreaOfEffect area) {
