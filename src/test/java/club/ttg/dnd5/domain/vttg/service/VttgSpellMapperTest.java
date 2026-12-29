@@ -174,10 +174,11 @@ class VttgSpellMapperTest {
 
         var result = mapper.toVttg(spell);
 
-        // Первое значение области — радиус, второе — высота; высоту компендиум не возит.
+        // Первое значение области — радиус, второе — высота: шириной она уйти не должна.
         assertEquals("circle", result.getAreaOfEffect().getShape());
         assertEquals(5, result.getAreaOfEffect().getSize());
         assertNull(result.getAreaOfEffect().getWidth());
+        assertEquals(40, result.getAreaOfEffect().getHeight());
     }
 
     @Test
@@ -200,6 +201,91 @@ class VttgSpellMapperTest {
         assertEquals("ray", result.getAreaOfEffect().getShape());
         assertEquals(100, result.getAreaOfEffect().getSize());
         assertEquals(5, result.getAreaOfEffect().getWidth());
+    }
+
+    /** Цилиндр: высота — второе значение области, поле {@code height} к нему не относится. */
+    @Test
+    void cylinderExportsHeightFromSecondValue() throws Exception {
+        assertArea("""
+                {"shape": "circle", "size": 5, "height": 40, "unit": "ft", "figure": "cylinder"}""",
+                area(AreaOfEffectType.CYLINDER, 5, 40, null));
+        assertArea("""
+                {"shape": "circle", "size": 5, "unit": "ft", "figure": "cylinder"}""",
+                area(AreaOfEffectType.CYLINDER, 5, null, 40));
+    }
+
+    /** Линия: второе значение занято шириной, поэтому высота стены — отдельное поле. */
+    @Test
+    void lineExportsWallHeight() throws Exception {
+        assertArea("""
+                {"shape": "ray", "size": 60, "width": 1, "height": 20, "unit": "ft"}""",
+                area(AreaOfEffectType.LINE, 60, 1, 20));
+        assertArea("""
+                {"shape": "ray", "size": 60, "width": 1, "unit": "ft"}""",
+                area(AreaOfEffectType.LINE, 60, 1, null));
+    }
+
+    /** Куб: ноль — «только по земле», а не пропуск; без высоты — обычный куб. */
+    @Test
+    void cubeExportsHeightOnlyWhenItDiffersFromSide() throws Exception {
+        assertArea("""
+                {"shape": "rect", "size": 20, "height": 0, "unit": "ft"}""",
+                area(AreaOfEffectType.CUBE, 20, null, 0));
+        assertArea("""
+                {"shape": "rect", "size": 20, "height": 5, "unit": "ft"}""",
+                area(AreaOfEffectType.CUBE, 20, null, 5));
+        assertArea("""
+                {"shape": "rect", "size": 20, "unit": "ft"}""",
+                area(AreaOfEffectType.CUBE, 20, null, null));
+    }
+
+    /** Кругом уходят три разные фигуры — различает их {@code figure}; высоты у них нет. */
+    @Test
+    void sphereAndEmanationExportFigureWithoutHeight() throws Exception {
+        assertArea("""
+                {"shape": "circle", "size": 20, "unit": "ft", "figure": "sphere"}""",
+                area(AreaOfEffectType.SPHERE, 20, 30, 40));
+        assertArea("""
+                {"shape": "circle", "size": 10, "unit": "ft", "figure": "emanation"}""",
+                area(AreaOfEffectType.EMANATION, 10, 30, 40));
+        assertArea("""
+                {"shape": "cone", "size": 15, "unit": "ft"}""",
+                area(AreaOfEffectType.CONE, 15, 30, 40));
+    }
+
+    /** Отрицательной высоты не бывает: лучше не отдать её вовсе, чем отдать неверной. */
+    @Test
+    void negativeHeightIsNotExported() throws Exception {
+        assertArea("""
+                {"shape": "circle", "size": 5, "unit": "ft", "figure": "cylinder"}""",
+                area(AreaOfEffectType.CYLINDER, 5, -40, null));
+        assertArea("""
+                {"shape": "rect", "size": 20, "unit": "ft"}""",
+                area(AreaOfEffectType.CUBE, 20, null, -5));
+    }
+
+    /** Сверяет область целиком: лишнее поле в выгрузке — такая же ошибка, как пропавшее. */
+    private void assertArea(String expected, AreaOfEffect area) throws Exception {
+        Spell spell = new Spell();
+        spell.setUrl("area-spell");
+        spell.setName("Область");
+        spell.setLevel(1L);
+        spell.setSchool(SpellSchool.builder().school(MagicSchool.EVOCATION).build());
+        SpellEffect effect = new SpellEffect();
+        effect.setAreaOfEffect(area);
+        spell.setEffect(effect);
+
+        ObjectMapper json = new ObjectMapper();
+        assertEquals(json.readTree(expected), json.valueToTree(mapper.toVttg(spell).getAreaOfEffect()));
+    }
+
+    private AreaOfEffect area(AreaOfEffectType type, int value1, Integer value2, Integer height) {
+        AreaOfEffect result = new AreaOfEffect();
+        result.setType(type);
+        result.setValue1(value1);
+        result.setValue2(value2);
+        result.setHeight(height);
+        return result;
     }
 
     @Test

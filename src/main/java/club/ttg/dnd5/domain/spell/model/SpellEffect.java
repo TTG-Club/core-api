@@ -26,6 +26,7 @@ public class SpellEffect {
     private SpellTargetType targetType;
     @Min(1)
     private Integer targetCount;
+    @Valid
     private AreaOfEffect areaOfEffect;
     private AttackType attackType;
     private Boolean autoHit;

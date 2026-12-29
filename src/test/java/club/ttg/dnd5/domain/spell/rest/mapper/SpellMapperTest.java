@@ -2,9 +2,11 @@ package club.ttg.dnd5.domain.spell.rest.mapper;
 
 import club.ttg.dnd5.domain.character_class.model.CharacterClass;
 import club.ttg.dnd5.domain.common.version.EntityBaseUrlMapping;
+import club.ttg.dnd5.domain.spell.model.AreaOfEffect;
 import club.ttg.dnd5.domain.spell.model.Spell;
 import club.ttg.dnd5.domain.spell.model.SpellEffect;
 import club.ttg.dnd5.domain.spell.model.SpellSchool;
+import club.ttg.dnd5.domain.spell.model.enums.AreaOfEffectType;
 import club.ttg.dnd5.domain.spell.model.enums.MagicSchool;
 import club.ttg.dnd5.dto.base.mapping.BaseMapping;
 import org.junit.jupiter.api.Test;
@@ -162,5 +164,24 @@ class SpellMapperTest
         mapper.updateEntity(saved, mapper.toRequest(spell));
 
         assertEquals(20, saved.getEffect().getScaling().getAdditionalAreaSize());
+    }
+
+    /** Высоту области форма получает из {@code /raw} и сохраняет обратно без потерь. */
+    @Test
+    void rawKeepsAreaHeight()
+    {
+        AreaOfEffect area = new AreaOfEffect();
+        area.setType(AreaOfEffectType.CUBE);
+        area.setValue1(20);
+        area.setHeight(0);
+        SpellEffect effect = new SpellEffect();
+        effect.setAreaOfEffect(area);
+        Spell spell = new Spell();
+        spell.setEffect(effect);
+
+        Spell saved = new Spell();
+        mapper.updateEntity(saved, mapper.toRequest(spell));
+
+        assertEquals(0, saved.getEffect().getAreaOfEffect().getHeight());
     }
 }

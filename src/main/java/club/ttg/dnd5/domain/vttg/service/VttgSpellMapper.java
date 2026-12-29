@@ -14,7 +14,6 @@ import club.ttg.dnd5.domain.spell.model.SpellDistance;
 import club.ttg.dnd5.domain.spell.model.SpellDuration;
 import club.ttg.dnd5.domain.common.model.ActiveEffect;
 import club.ttg.dnd5.domain.spell.model.SpellEffect;
-import club.ttg.dnd5.domain.spell.model.enums.AreaOfEffectType;
 import club.ttg.dnd5.domain.spell.model.enums.CastingUnit;
 import club.ttg.dnd5.domain.spell.model.enums.DistanceUnit;
 import club.ttg.dnd5.domain.vttg.rest.dto.VttgSpell;
@@ -219,35 +218,8 @@ public class VttgSpellMapper {
         };
     }
 
-    /**
-     * Область воздействия в единицах компендиума.
-     *
-     * <p>Первое значение области — всегда «радиус или длина», второе — «высота или
-     * ширина»: так поле подписано в форме справочника, и так заполнены данные. Размер
-     * фигуры на столе берётся из первого значения у любой фигуры, включая цилиндр
-     * (его высоту компендиум не возит вовсе); второе значение уходит шириной только у
-     * линии.</p>
-     */
     private VttgSpellAreaOfEffect areaOfEffect(AreaOfEffect area) {
-        if (area == null || area.getType() == null) {
-            return null;
-        }
-        Integer width = area.getType() == AreaOfEffectType.LINE ? area.getValue2() : null;
-        return VttgSpellAreaOfEffect.builder()
-                .shape(areaShape(area.getType()))
-                .size(area.getValue1())
-                .width(width)
-                .unit("ft")
-                .build();
-    }
-
-    private String areaShape(AreaOfEffectType type) {
-        return switch (type) {
-            case CONE -> "cone";
-            case CUBE -> "rect";
-            case LINE -> "ray";
-            case CYLINDER, EMANATION, SPHERE -> "circle";
-        };
+        return area == null || area.getType() == null ? null : VttgAreaOfEffects.toVttg(area);
     }
 
     private String targetType(SpellEffect effect, SpellDistance range, VttgSpellAreaOfEffect areaOfEffect) {
