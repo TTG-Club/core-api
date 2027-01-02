@@ -18,14 +18,18 @@ import club.ttg.dnd5.domain.character_class.rest.dto.MulticlassResponse;
 import club.ttg.dnd5.domain.character_class.rest.mapper.ClassFeatureMapper;
 import club.ttg.dnd5.domain.character_class.rest.mapper.MulticlassMapper;
 import club.ttg.dnd5.domain.common.dictionary.Ability;
+import club.ttg.dnd5.domain.common.dictionary.Delimiter;
 import club.ttg.dnd5.domain.common.dictionary.Dice;
 import club.ttg.dnd5.domain.common.dictionary.WeaponCategory;
 import club.ttg.dnd5.domain.common.rest.dto.MulticlassDto;
 import club.ttg.dnd5.domain.common.rest.dto.MulticlassLevelEntry;
 import club.ttg.dnd5.domain.common.rest.dto.MulticlassRequest;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
 
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -77,6 +81,51 @@ class MulticlassServiceTest {
         ArgumentCaptor<CharacterClass> captor = ArgumentCaptor.forClass(CharacterClass.class);
         verify(multiclassMapper).toMulticlassResponse(captor.capture());
         assertTrue(captor.getValue().getWeaponProficiency().getCategory().contains(WeaponCategory.SIMPLE_MELEE));
+    }
+
+    @Test
+    void requirementsIncludeStartingClassAndRespectDelimiter() {
+        givenClass("wizard", null, Ability.INTELLIGENCE);
+        givenClass("paladin", Delimiter.AND, Ability.STRENGTH, Ability.CHARISMA);
+        givenClass("fighter", Delimiter.OR, Ability.STRENGTH, Ability.DEXTERITY);
+
+        assertEquals("Интеллект 13, Сила 13 и Харизма 13", requirementsFor("wizard", "paladin"));
+        assertEquals("Сила 13 или Ловкость 13, Интеллект 13", requirementsFor("fighter", "wizard"));
+    }
+
+    @Test
+    void requirementsAreNotRepeatedAndAreEmptyForSingleClass() {
+        givenClass("sorcerer", null, Ability.CHARISMA);
+        givenClass("warlock", null, Ability.CHARISMA);
+
+        assertEquals("Харизма 13", requirementsFor("sorcerer", "warlock"));
+        assertEquals("", requirementsFor("sorcerer"));
+    }
+
+    @Test
+    void primaryCharacteristicsUseDelimiterOfStartingClass() {
+        MulticlassMapper mapper = Mappers.getMapper(MulticlassMapper.class);
+        CharacterClass paladin = characterClass("paladin");
+        paladin.setPrimaryCharacteristics(new LinkedHashSet<>(List.of(Ability.STRENGTH, Ability.CHARISMA)));
+
+        paladin.setDelimiterPrimary(Delimiter.AND);
+        assertEquals("Сила и Харизма", mapper.toPrimaryCharacteristics(paladin));
+        paladin.setDelimiterPrimary(Delimiter.OR);
+        assertEquals("Сила или Харизма", mapper.toPrimaryCharacteristics(paladin));
+    }
+
+    private void givenClass(String url, Delimiter delimiter, Ability... abilities) {
+        CharacterClass characterClass = characterClass(url);
+        characterClass.setPrimaryCharacteristics(new LinkedHashSet<>(Arrays.asList(abilities)));
+        characterClass.setDelimiterPrimary(delimiter);
+        when(classRepository.findById(url)).thenReturn(Optional.of(characterClass));
+    }
+
+    private String requirementsFor(String... urls) {
+        when(multiclassMapper.toMulticlassResponse(any(CharacterClass.class))).thenReturn(new MulticlassResponse());
+        MulticlassRequest request = new MulticlassRequest();
+        request.setLevels(Arrays.stream(urls).map(url -> new MulticlassLevelEntry(url, null, 1)).toList());
+        return service.getMulticlass(request).getRequirements();
     }
 
     @Test

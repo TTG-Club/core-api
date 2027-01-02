@@ -30,7 +30,7 @@ public interface MulticlassMapper
     @Mapping(target = "proficiency.tool", source = "toolProficiency")
     @Mapping(target = "proficiency.skill", source = "skillProficiency", qualifiedByName = "skillProficiencyToString")
     @Mapping(target = "savingThrows", source = "savingThrows", qualifiedByName = "toSavingThrowsString")
-    @Mapping(target = "primaryCharacteristics", source = "primaryCharacteristics", qualifiedByName = "toPrimaryCharacteristics")
+    @Mapping(target = "primaryCharacteristics", source = ".", qualifiedByName = "toPrimaryCharacteristics")
     @Mapping(target = "characterLevel", ignore = true)
     @Mapping(target = "spellcastingLevel", ignore = true)
     @Mapping(target = "multiclass", ignore = true)
@@ -38,14 +38,16 @@ public interface MulticlassMapper
     MulticlassResponse toMulticlassResponse(CharacterClass characterClass);
 
     @Named("toPrimaryCharacteristics")
-    default String toPrimaryCharacteristics(Set<Ability> abilities)
+    default String toPrimaryCharacteristics(CharacterClass characterClass)
     {
+        Set<Ability> abilities = characterClass.getPrimaryCharacteristics();
         if (abilities == null || abilities.isEmpty())
         {
             return "";
         }
 
         var list = abilities.stream().toList();
+        String delimiter = " " + characterClass.resolvePrimaryDelimiter().getName() + " ";
 
         if (list.size() == 1)
         {
@@ -53,7 +55,7 @@ public interface MulticlassMapper
         }
         if (list.size() == 2)
         {
-            return list.getFirst().getName() + " или " + list.get(1).getName();
+            return list.getFirst().getName() + delimiter + list.get(1).getName();
         }
 
         String prefix = list.stream()
@@ -61,7 +63,7 @@ public interface MulticlassMapper
                 .map(Ability::getName)
                 .collect(Collectors.joining(", "));
 
-        return prefix + " или " + list.getLast().getName();
+        return prefix + delimiter + list.getLast().getName();
     }
 
     @Named("toSavingThrowsString")

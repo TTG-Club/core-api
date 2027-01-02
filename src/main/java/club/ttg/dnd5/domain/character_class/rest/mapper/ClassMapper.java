@@ -215,7 +215,7 @@ public interface ClassMapper
             return abilities.getFirst().getName();
         }
 
-        Delimiter delimiter = resolvePrimaryDelimiter(characterClass);
+        Delimiter delimiter = characterClass.resolvePrimaryDelimiter();
 
         if (abilities.size() == 2)
         {
@@ -236,22 +236,6 @@ public interface ClassMapper
                 .collect(Collectors.joining(joinDelimiter));
 
         return prefix + " " + delimiter.getName() + " " + abilities.getLast().getName();
-    }
-
-    default Delimiter resolvePrimaryDelimiter(CharacterClass characterClass)
-    {
-        if (characterClass.getDelimiterPrimary() != null)
-        {
-            return characterClass.getDelimiterPrimary();
-        }
-
-        CharacterClass parent = characterClass.getParent();
-        if (parent != null && parent.getDelimiterPrimary() != null)
-        {
-            return parent.getDelimiterPrimary();
-        }
-
-        return Delimiter.AND;
     }
 
     @Named("toSavingThrowsString")

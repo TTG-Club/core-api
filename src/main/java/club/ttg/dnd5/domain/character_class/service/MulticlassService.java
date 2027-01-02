@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -95,6 +96,21 @@ public class MulticlassService {
         return entries;
     }
 
+    /**
+     * Добавляет требование мультиклассирования: 13 в основных характеристиках класса.
+     */
+    private void addRequirement(Set<String> requirements, CharacterClass characterClass) {
+        if (characterClass.getPrimaryCharacteristics() == null
+                || characterClass.getPrimaryCharacteristics().isEmpty()) {
+            return;
+        }
+        String delimiter = " " + characterClass.resolvePrimaryDelimiter().getName() + " ";
+        requirements.add(characterClass.getPrimaryCharacteristics()
+                .stream()
+                .map(ability -> ability.getName() + " 13")
+                .collect(Collectors.joining(delimiter)));
+    }
+
     public MulticlassResponse getMulticlass(final MulticlassRequest request) {
         List<MulticlassLevelEntry> entries = toLevelEntries(request);
         if (entries.isEmpty()) {
@@ -108,7 +124,8 @@ public class MulticlassService {
         int characterLevel = 0;
         int spellcastLevel = 0;
         List<CasterType> casterTypes = new ArrayList<>();
-        List<String> requirements = new ArrayList<>();
+        // Требования всех классов, включая начальный; одинаковые не повторяются
+        Set<String> requirements = new LinkedHashSet<>();
         List<ClassTableColumn> table = new ArrayList<>();
         List<MulticlassInfo> multiclassInfo = new ArrayList<>();
         List<String> names = new ArrayList<>();
@@ -140,10 +157,8 @@ public class MulticlassService {
             // Объединяем владения мультикласса при первом появлении нового класса
             if (i > 0 && previousClassLevel == 0) {
                 mergeMulticlassProficiency(multiclass, entryClass.getMulticlassProficiency());
-                requirements.add(entryClass.getPrimaryCharacteristics()
-                        .stream()
-                        .map(ability -> ability.getName() + " 13")
-                        .collect(Collectors.joining(" или ")));
+                addRequirement(requirements, mainClass);
+                addRequirement(requirements, entryClass);
             }
 
             // Расчёт уровня заклинателя
@@ -303,6 +318,7 @@ public class MulticlassService {
         multiclass.setHitDice(mainClass.getHitDice());
         multiclass.setSavingThrows(mainClass.getSavingThrows());
         multiclass.setPrimaryCharacteristics(mainClass.getPrimaryCharacteristics());
+        multiclass.setDelimiterPrimary(mainClass.resolvePrimaryDelimiter());
         multiclass.setTable(table);
 
         var multiclassResponse = multiclassMapper.toMulticlassResponse(multiclass);

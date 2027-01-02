@@ -229,4 +229,17 @@ public class CharacterClass extends NamedEntity {
     @JoinColumn(name = "source")
     private Source source;
     private Long sourcePage;
+
+    /**
+     * Соединитель основных характеристик: собственный, иначе родительского класса, по умолчанию «и».
+     */
+    public Delimiter resolvePrimaryDelimiter() {
+        if (delimiterPrimary != null) {
+            return delimiterPrimary;
+        }
+        if (parent != null && parent.getDelimiterPrimary() != null) {
+            return parent.getDelimiterPrimary();
+        }
+        return Delimiter.AND;
+    }
 }
